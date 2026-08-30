@@ -1,6 +1,6 @@
-#include "BloodMoonApp.h"
+#include "BMApp.h"
 
-void BloodMoon::BloodMoonApp::Run()
+void BloodMoon::BMApp::Run()
 {
     while (!Window.ShouldClose())
     {

@@ -6,15 +6,15 @@
 
 namespace BloodMoon
 {
-class BLWindow
+class BMWindow
 {
 public:
-    BLWindow(const int32_t Width, const int32_t Height, const std::string& Title);
-    ~BLWindow();
+    BMWindow(const int32_t Width, const int32_t Height, const std::string& Title);
+    ~BMWindow();
     
     // Prevent copies of the Window since we only ever want a single instance
-    BLWindow(const BLWindow&) = delete;
-    BLWindow& operator=(const BLWindow&) = delete;
+    BMWindow(const BMWindow&) = delete;
+    BMWindow& operator=(const BMWindow&) = delete;
     
     bool ShouldClose() const;
 

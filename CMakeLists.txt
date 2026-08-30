@@ -67,3 +67,11 @@ target_link_libraries(bloodmoon
         Vulkan::Vulkan
         glfw
 )
+
+# Copy shaders next to the executable so relative paths resolve at runtime
+# regardless of the working directory the binary is launched from.
+add_custom_command(TARGET bloodmoon POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy_directory
+    ${CMAKE_CURRENT_SOURCE_DIR}/shaders
+    $<TARGET_FILE_DIR:bloodmoon>/shaders
+)

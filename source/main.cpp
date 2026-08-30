@@ -1,10 +1,10 @@
-#include "BloodMoonApp.h"
+#include "BMApp.h"
 #include "cstdlib"
 #include <iostream>
 #include <stdexcept>
 
 int main() {
-    BloodMoon::BloodMoonApp Game{};
+    BloodMoon::BMApp Game{};
     
     try
     {
