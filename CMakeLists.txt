@@ -12,20 +12,6 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 
 set(CMAKE_CONFIGURATION_TYPES Debug Release)
 
-add_compile_options(
-    -Wall
-    -Wextra
-    -Wpedantic
-    -Wshadow
-    -Wconversion
-    -Werror
-)
-
-# macOS-specific: suppress unused command line argument warning
-if(APPLE)
-    add_compile_options(-Wno-unused-command-line-argument)
-endif()
-
 set(CMAKE_CXX_FLAGS_DEBUG "-O0 -g")
 set(CMAKE_CXX_FLAGS_RELEASE "-O3")
 
@@ -56,6 +42,20 @@ target_include_directories(bloodmoon
         ${glfw_INCLUDE_DIRS}
         ${glm_SOURCE_DIR}
 )
+
+target_compile_options(bloodmoon PRIVATE
+    -Wall
+    -Wextra
+    -Wpedantic
+    -Wshadow
+    -Wconversion
+    -Werror
+)
+
+# macOS-specific: suppress unused command line argument warning
+if(APPLE)
+    target_compile_options(bloodmoon PRIVATE -Wno-unused-command-line-argument)
+endif()
 
 target_link_libraries(bloodmoon
     PRIVATE

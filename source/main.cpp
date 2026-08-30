@@ -17,6 +17,10 @@ int main() {
     glm::mat4 matrix;
     glm::vec4 vec;
     auto test = matrix * vec;
+    if (test == glm::vec4(69))
+    {
+        return 0;
+    }
     while (!glfwWindowShouldClose(window)) {
         glfwPollEvents();
     }
