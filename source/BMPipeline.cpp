@@ -30,8 +30,8 @@ namespace BloodMoon
 
 	void BMPipeline::CreateGraphicsPipeline(const std::string& VertexShaderPath, const std::string& FragmentShaderPath)
 	{
-		std::vector<char> VertexShader = ReadFile(VertexShaderPath);
-		std::vector<char> FragmentShader = ReadFile(FragmentShaderPath);
+		const std::vector<char> VertexShader = ReadFile(VertexShaderPath);
+		const std::vector<char> FragmentShader = ReadFile(FragmentShaderPath);
 	
 		std::cout << "Vertex Shader Code Size: " << VertexShader.size() << std::endl;
 		std::cout << "Fragment Shader Code Size: " << FragmentShader.size() << std::endl;
