@@ -72,3 +72,4 @@ Testing/
 
 cmake-build-debug/
 cmake-build-release/
+*.user

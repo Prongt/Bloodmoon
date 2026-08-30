@@ -34,7 +34,12 @@ FetchContent_Declare(
 )
 FetchContent_MakeAvailable(glm)
 
-add_executable(bloodmoon source/main.cpp)
+file(GLOB_RECURSE BLOODMOON_SOURCES CONFIGURE_DEPENDS
+    "${CMAKE_CURRENT_SOURCE_DIR}/source/*.h"
+    "${CMAKE_CURRENT_SOURCE_DIR}/source/*.cpp"
+)
+
+add_executable(bloodmoon ${BLOODMOON_SOURCES})
 
 target_include_directories(bloodmoon
     PRIVATE
