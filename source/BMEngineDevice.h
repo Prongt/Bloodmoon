@@ -30,7 +30,7 @@ class MyEngineDevice {
   const bool enableValidationLayers = true;
 #endif
 
-  MyEngineDevice(BMWindow &window);
+  MyEngineDevice(BMWindow &Window);
   ~MyEngineDevice();
 
   // Not copyable or movable
@@ -45,50 +45,50 @@ class MyEngineDevice {
   VkQueue graphicsQueue() { return graphicsQueue_; }
   VkQueue presentQueue() { return presentQueue_; }
 
-  SwapChainSupportDetails getSwapChainSupport() { return querySwapChainSupport(physicalDevice); }
-  uint32_t findMemoryType(uint32_t typeFilter, VkMemoryPropertyFlags properties);
-  QueueFamilyIndices findPhysicalQueueFamilies() { return findQueueFamilies(physicalDevice); }
-  VkFormat findSupportedFormat(
-      const std::vector<VkFormat> &candidates, VkImageTiling tiling, VkFormatFeatureFlags features);
+  SwapChainSupportDetails getSwapChainSupport() { return QuerySwapChainSupport(physicalDevice); }
+  uint32_t FindMemoryType(uint32_t TypeFilter, VkMemoryPropertyFlags Properties) const;
+  QueueFamilyIndices findPhysicalQueueFamilies() { return FindQueueFamilies(physicalDevice); }
+  VkFormat FindSupportedFormat(
+      const std::vector<VkFormat> &Candidates, VkImageTiling Tiling, VkFormatFeatureFlags Features) const;
 
   // Buffer Helper Functions
-  void createBuffer(
-      VkDeviceSize size,
-      VkBufferUsageFlags usage,
-      VkMemoryPropertyFlags properties,
-      VkBuffer &buffer,
-      VkDeviceMemory &bufferMemory);
-  VkCommandBuffer beginSingleTimeCommands();
-  void endSingleTimeCommands(VkCommandBuffer commandBuffer);
-  void copyBuffer(VkBuffer srcBuffer, VkBuffer dstBuffer, VkDeviceSize size);
-  void copyBufferToImage(
-      VkBuffer buffer, VkImage image, uint32_t width, uint32_t height, uint32_t layerCount);
+  void CreateBuffer(
+      VkDeviceSize Size,
+      VkBufferUsageFlags Usage,
+      VkMemoryPropertyFlags Properties,
+      VkBuffer &Buffer,
+      VkDeviceMemory &BufferMemory) const;
+  VkCommandBuffer BeginSingleTimeCommands() const;
+  void EndSingleTimeCommands(VkCommandBuffer CommandBuffer) const;
+  void CopyBuffer(VkBuffer SrcBuffer, VkBuffer DstBuffer, VkDeviceSize Size) const;
+  void CopyBufferToImage(
+      VkBuffer Buffer, VkImage Image, uint32_t Width, uint32_t Height, uint32_t LayerCount) const;
 
-  void createImageWithInfo(
-      const VkImageCreateInfo &imageInfo,
-      VkMemoryPropertyFlags properties,
-      VkImage &image,
-      VkDeviceMemory &imageMemory);
+  void CreateImageWithInfo(
+      const VkImageCreateInfo &ImageInfo,
+      VkMemoryPropertyFlags Properties,
+      VkImage &Image,
+      VkDeviceMemory &ImageMemory) const;
 
   VkPhysicalDeviceProperties DeviceProperties;
 
  private:
-  void createInstance();
+  void CreateInstance();
   void setupDebugMessenger();
-  void createSurface();
-  void pickPhysicalDevice();
-  void createLogicalDevice();
-  void createCommandPool();
+  void CreateSurface();
+  void PickPhysicalDevice();
+  void CreateLogicalDevice();
+  void CreateCommandPool();
 
   // helper functions
-  bool isDeviceSuitable(VkPhysicalDevice device);
-  std::vector<const char *> getRequiredExtensions();
-  bool checkValidationLayerSupport();
-  QueueFamilyIndices findQueueFamilies(VkPhysicalDevice device);
-  void populateDebugMessengerCreateInfo(VkDebugUtilsMessengerCreateInfoEXT &createInfo);
-  void hasGflwRequiredInstanceExtensions();
-  bool checkDeviceExtensionSupport(VkPhysicalDevice device);
-  SwapChainSupportDetails querySwapChainSupport(VkPhysicalDevice device);
+  bool IsDeviceSuitable(VkPhysicalDevice Device) const;
+  std::vector<const char *> GetRequiredExtensions() const;
+  bool CheckValidationLayerSupport() const;
+  QueueFamilyIndices FindQueueFamilies(VkPhysicalDevice Device) const;
+  void populateDebugMessengerCreateInfo(VkDebugUtilsMessengerCreateInfoEXT &CreateInfo);
+  void HasGflwRequiredInstanceExtensions() const;
+  bool CheckDeviceExtensionSupport(VkPhysicalDevice Device) const;
+  SwapChainSupportDetails QuerySwapChainSupport(VkPhysicalDevice Device) const;
 
   VkInstance instance;
   VkDebugUtilsMessengerEXT debugMessenger;
