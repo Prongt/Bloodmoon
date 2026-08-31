@@ -70,7 +70,7 @@ class MyEngineDevice {
       VkImage &image,
       VkDeviceMemory &imageMemory);
 
-  VkPhysicalDeviceProperties properties;
+  VkPhysicalDeviceProperties DeviceProperties;
 
  private:
   void createInstance();

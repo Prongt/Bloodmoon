@@ -11,7 +11,8 @@ class BMWindow
 public:
     BMWindow(const int32_t Width, const int32_t Height, const std::string& Title);
     ~BMWindow();
-    
+	void createWindowSurface(VkInstance Instance, VkSurfaceKHR* Surface);
+
     // Prevent copies of the Window since we only ever want a single instance
     BMWindow(const BMWindow&) = delete;
     BMWindow& operator=(const BMWindow&) = delete;
