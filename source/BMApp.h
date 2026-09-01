@@ -14,6 +14,7 @@ namespace BloodMoon
     
     private:
         BMWindow Window{WIDTH, HEIGHT, "BloodMoon"};
-        BMPipeline Pipeline{"shaders/SimpleShader.vert.spv", "shaders/SimpleShader.frag.spv"};
+        BMDevice Device{Window};
+        BMPipeline Pipeline{Device, BMPipeline::DefaultPipelineConfigInfo(WIDTH, HEIGHT), "shaders/SimpleShader.vert.spv", "shaders/SimpleShader.frag.spv"};
     };
 }

@@ -21,7 +21,7 @@ struct QueueFamilyIndices {
 	bool IsComplete() const { return GraphicsFamilyHasValue && PresentFamilyHasValue; }
 };
 
-class MyEngineDevice {
+class BMDevice {
 public:
 #ifdef NDEBUG
 	const bool EnableValidationLayers = false;
@@ -29,17 +29,17 @@ public:
 	const bool EnableValidationLayers = true;
 #endif
 	
-	MyEngineDevice(BMWindow &Window);
-	~MyEngineDevice();
+	BMDevice(BMWindow &Window);
+	~BMDevice();
 
 	// Not copyable or movable
-	MyEngineDevice(const MyEngineDevice &) = delete;
-	void operator=(const MyEngineDevice &) = delete;
-	MyEngineDevice(MyEngineDevice &&) = delete;
-	MyEngineDevice &operator=(MyEngineDevice &&) = delete;
+	BMDevice(const BMDevice &) = delete;
+	void operator=(const BMDevice &) = delete;
+	BMDevice(BMDevice &&) = delete;
+	BMDevice &operator=(BMDevice &&) = delete;
 	
 	VkCommandPool GetCommandPool() const { return CommandPool; }
-	VkDevice Device() const { return Device_; }
+	VkDevice GetDevice() const { return Device_; }
 	VkSurfaceKHR Surface() const { return Surface_; }
 	VkQueue GraphicsQueue() const { return GraphicsQueue_; }
 	VkQueue PresentQueue() const { return PresentQueue_; }

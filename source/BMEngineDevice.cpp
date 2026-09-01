@@ -46,7 +46,7 @@ void DestroyDebugUtilsMessengerExt(
 }
 
 // class member functions
-MyEngineDevice::MyEngineDevice(BMWindow &Window) : Window{Window} {
+BMDevice::BMDevice(BMWindow &Window) : Window{Window} {
 	CreateInstance();
 	SetupDebugMessenger();
 	CreateSurface();
@@ -55,7 +55,7 @@ MyEngineDevice::MyEngineDevice(BMWindow &Window) : Window{Window} {
 	CreateCommandPool();
 }
 
-MyEngineDevice::~MyEngineDevice() {
+BMDevice::~BMDevice() {
 	vkDestroyCommandPool(Device_, CommandPool, nullptr);
 	vkDestroyDevice(Device_, nullptr);
 
@@ -67,7 +67,7 @@ MyEngineDevice::~MyEngineDevice() {
 	vkDestroyInstance(Instance, nullptr);
 }
 
-void MyEngineDevice::CreateInstance() {
+void BMDevice::CreateInstance() {
 	if (EnableValidationLayers && !CheckValidationLayerSupport()) {
 		throw std::runtime_error("validation layers requested, but not available!");
 	}
@@ -107,7 +107,7 @@ void MyEngineDevice::CreateInstance() {
 	HasGflwRequiredInstanceExtensions();
 }
 
-void MyEngineDevice::PickPhysicalDevice() {
+void BMDevice::PickPhysicalDevice() {
 	uint32_t deviceCount = 0;
 	vkEnumeratePhysicalDevices(Instance, &deviceCount, nullptr);
 	if (deviceCount == 0) {
@@ -132,7 +132,7 @@ void MyEngineDevice::PickPhysicalDevice() {
 	std::cout << "physical device: " << DeviceProperties.deviceName << std::endl;
 }
 
-void MyEngineDevice::CreateLogicalDevice() {
+void BMDevice::CreateLogicalDevice() {
 	QueueFamilyIndices indices = FindQueueFamilies(PhysicalDevice);
 
 	std::vector<VkDeviceQueueCreateInfo> queueCreateInfos;
@@ -178,7 +178,7 @@ void MyEngineDevice::CreateLogicalDevice() {
 	vkGetDeviceQueue(Device_, indices.PresentFamily, 0, &PresentQueue_);
 }
 
-void MyEngineDevice::CreateCommandPool() {
+void BMDevice::CreateCommandPool() {
 	const QueueFamilyIndices queueFamilyIndices = FindPhysicalQueueFamilies();
 
 	VkCommandPoolCreateInfo poolInfo = {};
@@ -192,9 +192,9 @@ void MyEngineDevice::CreateCommandPool() {
 	}
 }
 
-void MyEngineDevice::CreateSurface() { Window.createWindowSurface(Instance, &Surface_); }
+void BMDevice::CreateSurface() { Window.createWindowSurface(Instance, &Surface_); }
 
-bool MyEngineDevice::IsDeviceSuitable(VkPhysicalDevice Device) const
+bool BMDevice::IsDeviceSuitable(VkPhysicalDevice Device) const
 {
 	QueueFamilyIndices indices = FindQueueFamilies(Device);
 
@@ -213,7 +213,7 @@ bool MyEngineDevice::IsDeviceSuitable(VkPhysicalDevice Device) const
 				 supportedFeatures.samplerAnisotropy;
 }
 
-void MyEngineDevice::populateDebugMessengerCreateInfo(
+void BMDevice::populateDebugMessengerCreateInfo(
 		VkDebugUtilsMessengerCreateInfoEXT &CreateInfo) {
 	CreateInfo = {};
 	CreateInfo.sType = VK_STRUCTURE_TYPE_DEBUG_UTILS_MESSENGER_CREATE_INFO_EXT;
@@ -226,7 +226,7 @@ void MyEngineDevice::populateDebugMessengerCreateInfo(
 	CreateInfo.pUserData = nullptr;  // Optional
 }
 
-void MyEngineDevice::SetupDebugMessenger() {
+void BMDevice::SetupDebugMessenger() {
 	if (!EnableValidationLayers) return;
 	VkDebugUtilsMessengerCreateInfoEXT createInfo;
 	populateDebugMessengerCreateInfo(createInfo);
@@ -235,7 +235,7 @@ void MyEngineDevice::SetupDebugMessenger() {
 	}
 }
 
-bool MyEngineDevice::CheckValidationLayerSupport() const
+bool BMDevice::CheckValidationLayerSupport() const
 {
 	uint32_t layerCount;
 	vkEnumerateInstanceLayerProperties(&layerCount, nullptr);
@@ -261,7 +261,7 @@ bool MyEngineDevice::CheckValidationLayerSupport() const
 	return true;
 }
 
-std::vector<const char *> MyEngineDevice::GetRequiredExtensions() const
+std::vector<const char *> BMDevice::GetRequiredExtensions() const
 {
 	uint32_t glfwExtensionCount = 0;
 	const char** glfwExtensions = glfwGetRequiredInstanceExtensions(&glfwExtensionCount);
@@ -275,7 +275,7 @@ std::vector<const char *> MyEngineDevice::GetRequiredExtensions() const
 	return extensions;
 }
 
-void MyEngineDevice::HasGflwRequiredInstanceExtensions() const
+void BMDevice::HasGflwRequiredInstanceExtensions() const
 {
 	uint32_t extensionCount = 0;
 	vkEnumerateInstanceExtensionProperties(nullptr, &extensionCount, nullptr);
@@ -299,7 +299,7 @@ void MyEngineDevice::HasGflwRequiredInstanceExtensions() const
 	}
 }
 
-bool MyEngineDevice::CheckDeviceExtensionSupport(const VkPhysicalDevice Device) const
+bool BMDevice::CheckDeviceExtensionSupport(const VkPhysicalDevice Device) const
 {
 	uint32_t extensionCount;
 	vkEnumerateDeviceExtensionProperties(Device, nullptr, &extensionCount, nullptr);
@@ -320,7 +320,7 @@ bool MyEngineDevice::CheckDeviceExtensionSupport(const VkPhysicalDevice Device) 
 	return requiredExtensions.empty();
 }
 
-QueueFamilyIndices MyEngineDevice::FindQueueFamilies(const VkPhysicalDevice Device) const
+QueueFamilyIndices BMDevice::FindQueueFamilies(const VkPhysicalDevice Device) const
 {
 	QueueFamilyIndices indices;
 
@@ -352,7 +352,7 @@ QueueFamilyIndices MyEngineDevice::FindQueueFamilies(const VkPhysicalDevice Devi
 	return indices;
 }
 
-SwapChainSupportDetails MyEngineDevice::QuerySwapChainSupport(const VkPhysicalDevice Device) const
+SwapChainSupportDetails BMDevice::QuerySwapChainSupport(const VkPhysicalDevice Device) const
 {
 	SwapChainSupportDetails details;
 	vkGetPhysicalDeviceSurfaceCapabilitiesKHR(Device, Surface_, &details.Capabilities);
@@ -379,7 +379,7 @@ SwapChainSupportDetails MyEngineDevice::QuerySwapChainSupport(const VkPhysicalDe
 	return details;
 }
 
-VkFormat MyEngineDevice::FindSupportedFormat(
+VkFormat BMDevice::FindSupportedFormat(
 		const std::vector<VkFormat> &Candidates, const VkImageTiling Tiling, const VkFormatFeatureFlags Features) const
 {
 	for (const VkFormat format : Candidates) {
@@ -397,7 +397,7 @@ VkFormat MyEngineDevice::FindSupportedFormat(
 	throw std::runtime_error("failed to find supported format!");
 }
 
-uint32_t MyEngineDevice::FindMemoryType(const uint32_t TypeFilter, const VkMemoryPropertyFlags Properties) const
+uint32_t BMDevice::FindMemoryType(const uint32_t TypeFilter, const VkMemoryPropertyFlags Properties) const
 {
 	VkPhysicalDeviceMemoryProperties memProperties;
 	vkGetPhysicalDeviceMemoryProperties(PhysicalDevice, &memProperties);
@@ -411,7 +411,7 @@ uint32_t MyEngineDevice::FindMemoryType(const uint32_t TypeFilter, const VkMemor
 	throw std::runtime_error("failed to find suitable memory type!");
 }
 
-void MyEngineDevice::CreateBuffer(
+void BMDevice::CreateBuffer(
 		const VkDeviceSize Size,
 		const VkBufferUsageFlags Usage,
 		const VkMemoryPropertyFlags Properties,
@@ -443,7 +443,7 @@ void MyEngineDevice::CreateBuffer(
 	vkBindBufferMemory(Device_, Buffer, BufferMemory, 0);
 }
 
-VkCommandBuffer MyEngineDevice::BeginSingleTimeCommands() const
+VkCommandBuffer BMDevice::BeginSingleTimeCommands() const
 {
 	VkCommandBufferAllocateInfo allocInfo{};
 	allocInfo.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO;
@@ -462,7 +462,7 @@ VkCommandBuffer MyEngineDevice::BeginSingleTimeCommands() const
 	return commandBuffer;
 }
 
-void MyEngineDevice::EndSingleTimeCommands(const VkCommandBuffer CommandBuffer) const
+void BMDevice::EndSingleTimeCommands(const VkCommandBuffer CommandBuffer) const
 {
 	vkEndCommandBuffer(CommandBuffer);
 
@@ -477,7 +477,7 @@ void MyEngineDevice::EndSingleTimeCommands(const VkCommandBuffer CommandBuffer) 
 	vkFreeCommandBuffers(Device_, CommandPool, 1, &CommandBuffer);
 }
 
-void MyEngineDevice::CopyBuffer(const VkBuffer SrcBuffer, const VkBuffer DstBuffer, const VkDeviceSize Size) const
+void BMDevice::CopyBuffer(const VkBuffer SrcBuffer, const VkBuffer DstBuffer, const VkDeviceSize Size) const
 {
 	const VkCommandBuffer commandBuffer = BeginSingleTimeCommands();
 
@@ -490,7 +490,7 @@ void MyEngineDevice::CopyBuffer(const VkBuffer SrcBuffer, const VkBuffer DstBuff
 	EndSingleTimeCommands(commandBuffer);
 }
 
-void MyEngineDevice::CopyBufferToImage(
+void BMDevice::CopyBufferToImage(
 		const VkBuffer Buffer, const VkImage Image, const uint32_t Width, const uint32_t Height, const uint32_t LayerCount) const
 {
 	const VkCommandBuffer commandBuffer = BeginSingleTimeCommands();
@@ -518,7 +518,7 @@ void MyEngineDevice::CopyBufferToImage(
 	EndSingleTimeCommands(commandBuffer);
 }
 
-void MyEngineDevice::CreateImageWithInfo(
+void BMDevice::CreateImageWithInfo(
 		const VkImageCreateInfo &ImageInfo,
 		const VkMemoryPropertyFlags Properties,
 		VkImage &Image,
