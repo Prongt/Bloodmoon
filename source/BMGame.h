@@ -1,6 +1,7 @@
 #pragma once
 #include <memory>
 
+#include "BMModel.h"
 #include "BMWindow.h"
 #include "BMPipeline.h"
 #include "BMSwapChain.h"
@@ -24,6 +25,7 @@ namespace BloodMoon
         void Run();
     
     private:
+        void LoadModels();
         void CreatePipelineLayout();
         void CreatePipeline();
         void CreateCommandBuffers();
@@ -35,5 +37,6 @@ namespace BloodMoon
         std::unique_ptr<BMPipeline> Pipeline;
         VkPipelineLayout PipelineLayout = VK_NULL_HANDLE;
         std::vector<VkCommandBuffer> CommandBuffers;
+        std::unique_ptr<BMModel> Model;
     };
 }

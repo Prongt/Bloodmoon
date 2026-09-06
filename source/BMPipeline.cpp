@@ -4,6 +4,8 @@
 #include <fstream>
 #include <iostream>
 
+#include "BMModel.h"
+
 namespace BloodMoon
 {
 	BMPipeline::BMPipeline(BMDevice& Device, const PipelineConfigInfo& ConfigInfo, const std::string& VertexShaderPath, const std::string& FragmentShaderPath)
@@ -95,13 +97,15 @@ namespace BloodMoon
 		ShaderStages[1].pName = "main";
 		ShaderStages[1].flags = 0;
 		ShaderStages[1].pNext = nullptr;
-		
+
+		const std::vector<VkVertexInputBindingDescription> BindingDescriptions = BMModel::Vertex::GetBindingDescriptions();
+		const std::vector<VkVertexInputAttributeDescription> AttributeDescriptions = BMModel::Vertex::GetAttributeDescriptions();
 		VkPipelineVertexInputStateCreateInfo VertexInputInfo{};
 		VertexInputInfo.sType = VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO;
-		VertexInputInfo.vertexAttributeDescriptionCount = 0;
-		VertexInputInfo.vertexBindingDescriptionCount = 0;
-		VertexInputInfo.pVertexAttributeDescriptions = nullptr;
-		VertexInputInfo.pVertexBindingDescriptions = nullptr;
+		VertexInputInfo.vertexAttributeDescriptionCount = static_cast<uint32_t>(AttributeDescriptions.size());
+		VertexInputInfo.vertexBindingDescriptionCount = static_cast<uint32_t>(BindingDescriptions.size());
+		VertexInputInfo.pVertexAttributeDescriptions = AttributeDescriptions.data();
+		VertexInputInfo.pVertexBindingDescriptions = BindingDescriptions.data();
 		
 		VkPipelineViewportStateCreateInfo ViewportInfo{};
 		ViewportInfo.sType = VK_STRUCTURE_TYPE_PIPELINE_VIEWPORT_STATE_CREATE_INFO;

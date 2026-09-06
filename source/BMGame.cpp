@@ -8,6 +8,7 @@ namespace BloodMoon
 {
     BMGame::BMGame()
     {
+        LoadModels();
         CreatePipelineLayout();
         CreatePipeline();
         CreateCommandBuffers();
@@ -82,7 +83,8 @@ namespace BloodMoon
             vkCmdBeginRenderPass(CommandBuffers[I], &RenderPassInfo, VK_SUBPASS_CONTENTS_INLINE);
             
             Pipeline->Bind(CommandBuffers[I]);
-            vkCmdDraw(CommandBuffers[I], 3, 1, 0, 0);
+            Model->Bind(CommandBuffers[I]);
+            Model->Draw(CommandBuffers[I]);
             
             vkCmdEndRenderPass(CommandBuffers[I]);
             if (vkEndCommandBuffer(CommandBuffers[I]) != VK_SUCCESS)
@@ -119,5 +121,16 @@ namespace BloodMoon
         }
         
         vkDeviceWaitIdle(Device.GetDevice());
+    }
+    
+    void BMGame::LoadModels()
+    {
+        std::vector<BMModel::Vertex> Vertices {
+            {{0.0f, -0.5f}},
+            {{0.5f, 0.5f}},
+            {{-0.5f, 0.5f}},
+        };
+        
+        Model = std::make_unique<BMModel>(Device, Vertices);
     }
 }
