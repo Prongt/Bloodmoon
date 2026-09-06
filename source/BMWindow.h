@@ -11,14 +11,16 @@ class BMWindow
 public:
     BMWindow(const uint32_t Width, const uint32_t Height, const std::string& Title);
     ~BMWindow();
-	void createWindowSurface(VkInstance Instance, VkSurfaceKHR* Surface);
+	void CreateWindowSurface(VkInstance Instance, VkSurfaceKHR* Surface);
 
     // Prevent copies of the Window since we only ever want a single instance
     BMWindow(const BMWindow&) = delete;
     BMWindow& operator=(const BMWindow&) = delete;
+    BMWindow(BMWindow&&) = delete;
+    BMWindow& operator=(BMWindow&&) = delete;
     
     bool ShouldClose() const;
-    VkExtent2D GetExtent() {return {WindowWidth, WindowHeight};};
+    VkExtent2D GetExtent() const {return {WindowWidth, WindowHeight};};
 
 private:
     void InitWindow();
@@ -28,6 +30,6 @@ private:
     
     std::string WindowTitle;
     
-    GLFWwindow* Window;
+    GLFWwindow* Window = nullptr;
 };
 }

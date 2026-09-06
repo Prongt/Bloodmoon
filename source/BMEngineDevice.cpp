@@ -23,9 +23,8 @@ VkResult CreateDebugUtilsMessengerExt(
 		const VkDebugUtilsMessengerCreateInfoEXT *PCreateInfo,
 		const VkAllocationCallbacks *PAllocator,
 		VkDebugUtilsMessengerEXT *PDebugMessenger) {
-	const auto func = (PFN_vkCreateDebugUtilsMessengerEXT)vkGetInstanceProcAddr(
-			Instance,
-			"vkCreateDebugUtilsMessengerEXT");
+	const auto func = reinterpret_cast<PFN_vkCreateDebugUtilsMessengerEXT>(
+			vkGetInstanceProcAddr(Instance, "vkCreateDebugUtilsMessengerEXT"));
 	if (func != nullptr) {
 		return func(Instance, PCreateInfo, PAllocator, PDebugMessenger);
 	}
@@ -37,9 +36,8 @@ void DestroyDebugUtilsMessengerExt(
 		const VkInstance Instance,
 		const VkDebugUtilsMessengerEXT DebugMessenger,
 		const VkAllocationCallbacks *PAllocator) {
-	const auto func = (PFN_vkDestroyDebugUtilsMessengerEXT)vkGetInstanceProcAddr(
-			Instance,
-			"vkDestroyDebugUtilsMessengerEXT");
+	const auto func = reinterpret_cast<PFN_vkDestroyDebugUtilsMessengerEXT>(
+			vkGetInstanceProcAddr(Instance, "vkDestroyDebugUtilsMessengerEXT"));
 	if (func != nullptr) {
 		func(Instance, DebugMessenger, PAllocator);
 	}
@@ -47,24 +45,40 @@ void DestroyDebugUtilsMessengerExt(
 
 // class member functions
 BMDevice::BMDevice(BMWindow &Window) : Window{Window} {
-	CreateInstance();
-	SetupDebugMessenger();
-	CreateSurface();
-	PickPhysicalDevice();
-	CreateLogicalDevice();
-	CreateCommandPool();
+	try {
+		CreateInstance();
+		SetupDebugMessenger();
+		CreateSurface();
+		PickPhysicalDevice();
+		CreateLogicalDevice();
+		CreateCommandPool();
+	}
+	catch (...) {
+		Cleanup();
+		throw;
+	}
 }
 
 BMDevice::~BMDevice() {
-	vkDestroyCommandPool(Device_, CommandPool, nullptr);
-	vkDestroyDevice(Device_, nullptr);
+	Cleanup();
+}
 
-	if (EnableValidationLayers) {
+void BMDevice::Cleanup() {
+	if (CommandPool != VK_NULL_HANDLE) {
+		vkDestroyCommandPool(Device_, CommandPool, nullptr);
+	}
+	if (Device_ != VK_NULL_HANDLE) {
+		vkDestroyDevice(Device_, nullptr);
+	}
+	if (EnableValidationLayers && DebugMessenger != VK_NULL_HANDLE) {
 		DestroyDebugUtilsMessengerExt(Instance, DebugMessenger, nullptr);
 	}
-
-	vkDestroySurfaceKHR(Instance, Surface_, nullptr);
-	vkDestroyInstance(Instance, nullptr);
+	if (Surface_ != VK_NULL_HANDLE) {
+		vkDestroySurfaceKHR(Instance, Surface_, nullptr);
+	}
+	if (Instance != VK_NULL_HANDLE) {
+		vkDestroyInstance(Instance, nullptr);
+	}
 }
 
 void BMDevice::CreateInstance() {
@@ -93,8 +107,8 @@ void BMDevice::CreateInstance() {
 		createInfo.enabledLayerCount = static_cast<uint32_t>(ValidationLayers.size());
 		createInfo.ppEnabledLayerNames = ValidationLayers.data();
 
-		populateDebugMessengerCreateInfo(debugCreateInfo);
-		createInfo.pNext = (VkDebugUtilsMessengerCreateInfoEXT *)&debugCreateInfo;
+		PopulateDebugMessengerCreateInfo(debugCreateInfo);
+		createInfo.pNext = &debugCreateInfo;
 	} else {
 		createInfo.enabledLayerCount = 0;
 		createInfo.pNext = nullptr;
@@ -104,7 +118,7 @@ void BMDevice::CreateInstance() {
 		throw std::runtime_error("failed to create instance!");
 	}
 
-	HasGflwRequiredInstanceExtensions();
+	CheckGlfwRequiredInstanceExtensions();
 }
 
 void BMDevice::PickPhysicalDevice() {
@@ -113,7 +127,9 @@ void BMDevice::PickPhysicalDevice() {
 	if (deviceCount == 0) {
 		throw std::runtime_error("failed to find GPUs with Vulkan support!");
 	}
-	std::cout << "Device count: " << deviceCount << std::endl;
+	if (EnableValidationLayers) {
+		std::cout << "Device count: " << deviceCount << std::endl;
+	}
 	std::vector<VkPhysicalDevice> devices(deviceCount);
 	vkEnumeratePhysicalDevices(Instance, &deviceCount, devices.data());
 
@@ -129,7 +145,9 @@ void BMDevice::PickPhysicalDevice() {
 	}
 
 	vkGetPhysicalDeviceProperties(PhysicalDevice, &DeviceProperties);
-	std::cout << "physical device: " << DeviceProperties.deviceName << std::endl;
+	if (EnableValidationLayers) {
+		std::cout << "physical device: " << DeviceProperties.deviceName << std::endl;
+	}
 }
 
 void BMDevice::CreateLogicalDevice() {
@@ -188,7 +206,7 @@ void BMDevice::CreateCommandPool() {
 	}
 }
 
-void BMDevice::CreateSurface() { Window.createWindowSurface(Instance, &Surface_); }
+void BMDevice::CreateSurface() { Window.CreateWindowSurface(Instance, &Surface_); }
 
 bool BMDevice::IsDeviceSuitable(VkPhysicalDevice Device) const
 {
@@ -209,7 +227,7 @@ bool BMDevice::IsDeviceSuitable(VkPhysicalDevice Device) const
 				 supportedFeatures.samplerAnisotropy;
 }
 
-void BMDevice::populateDebugMessengerCreateInfo(
+void BMDevice::PopulateDebugMessengerCreateInfo(
 		VkDebugUtilsMessengerCreateInfoEXT &CreateInfo) {
 	CreateInfo = {};
 	CreateInfo.sType = VK_STRUCTURE_TYPE_DEBUG_UTILS_MESSENGER_CREATE_INFO_EXT;
@@ -225,7 +243,7 @@ void BMDevice::populateDebugMessengerCreateInfo(
 void BMDevice::SetupDebugMessenger() {
 	if (!EnableValidationLayers) return;
 	VkDebugUtilsMessengerCreateInfoEXT createInfo;
-	populateDebugMessengerCreateInfo(createInfo);
+	PopulateDebugMessengerCreateInfo(createInfo);
 	if (CreateDebugUtilsMessengerExt(Instance, &createInfo, nullptr, &DebugMessenger) != VK_SUCCESS) {
 		throw std::runtime_error("failed to set up debug messenger!");
 	}
@@ -271,26 +289,22 @@ std::vector<const char *> BMDevice::GetRequiredExtensions() const
 	return extensions;
 }
 
-void BMDevice::HasGflwRequiredInstanceExtensions() const
+void BMDevice::CheckGlfwRequiredInstanceExtensions() const
 {
 	uint32_t extensionCount = 0;
 	vkEnumerateInstanceExtensionProperties(nullptr, &extensionCount, nullptr);
 	std::vector<VkExtensionProperties> extensions(extensionCount);
 	vkEnumerateInstanceExtensionProperties(nullptr, &extensionCount, extensions.data());
 
-	std::cout << "available extensions:" << std::endl;
 	std::unordered_set<std::string> available;
 	for (const auto &extension : extensions) {
-		std::cout << "\t" << extension.extensionName << std::endl;
 		available.insert(extension.extensionName);
 	}
 
-	std::cout << "required extensions:" << std::endl;
 	const auto requiredExtensions = GetRequiredExtensions();
 	for (const auto &required : requiredExtensions) {
-		std::cout << "\t" << required << std::endl;
 		if (!available.contains(required)) {
-			throw std::runtime_error("Missing required glfw extension");
+			throw std::runtime_error("Missing required GLFW extension: " + std::string(required));
 		}
 	}
 }
@@ -433,6 +447,8 @@ void BMDevice::CreateBuffer(
 	allocInfo.memoryTypeIndex = FindMemoryType(memRequirements.memoryTypeBits, Properties);
 
 	if (vkAllocateMemory(Device_, &allocInfo, nullptr, &BufferMemory) != VK_SUCCESS) {
+		vkDestroyBuffer(Device_, Buffer, nullptr);
+		Buffer = VK_NULL_HANDLE;
 		throw std::runtime_error("failed to allocate vertex buffer memory!");
 	}
 
@@ -533,12 +549,18 @@ void BMDevice::CreateImageWithInfo(
 	allocInfo.memoryTypeIndex = FindMemoryType(memRequirements.memoryTypeBits, Properties);
 
 	if (vkAllocateMemory(Device_, &allocInfo, nullptr, &ImageMemory) != VK_SUCCESS) {
+		vkDestroyImage(Device_, Image, nullptr);
+		Image = VK_NULL_HANDLE;
 		throw std::runtime_error("failed to allocate image memory!");
 	}
 
 	if (vkBindImageMemory(Device_, Image, ImageMemory, 0) != VK_SUCCESS) {
+		vkFreeMemory(Device_, ImageMemory, nullptr);
+		ImageMemory = VK_NULL_HANDLE;
+		vkDestroyImage(Device_, Image, nullptr);
+		Image = VK_NULL_HANDLE;
 		throw std::runtime_error("failed to bind image memory!");
 	}
 }
 
-}  // namespace lve
+}  // namespace BloodMoon

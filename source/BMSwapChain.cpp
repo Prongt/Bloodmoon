@@ -12,48 +12,87 @@ namespace BloodMoon
 	BMSwapChain::BMSwapChain(BMDevice& Device, VkExtent2D WindowExtent)
 		: Device{Device}, WindowExtent{WindowExtent}
 	{
-		CreateSwapChain();
-		CreateImageViews();
-		CreateRenderPass();
-		CreateDepthResources();
-		CreateFramebuffers();
-		CreateSyncObjects();
+		try
+		{
+			CreateSwapChain();
+			CreateImageViews();
+			CreateRenderPass();
+			CreateDepthResources();
+			CreateFramebuffers();
+			CreateSyncObjects();
+		}
+		catch (...)
+		{
+			Cleanup();
+			throw;
+		}
 	}
 
 	BMSwapChain::~BMSwapChain()
 	{
+		Cleanup();
+	}
+
+	void BMSwapChain::Cleanup()
+	{
 		for (auto ImageView : SwapChainImageViews)
 		{
-			vkDestroyImageView(Device.GetDevice(), ImageView, nullptr);
+			if (ImageView != VK_NULL_HANDLE)
+			{
+				vkDestroyImageView(Device.GetDevice(), ImageView, nullptr);
+			}
 		}
 		SwapChainImageViews.clear();
 
-		if (SwapChain != nullptr)
+		if (SwapChain != VK_NULL_HANDLE)
 		{
 			vkDestroySwapchainKHR(Device.GetDevice(), SwapChain, nullptr);
-			SwapChain = nullptr;
+			SwapChain = VK_NULL_HANDLE;
 		}
 
 		for (size_t i = 0; i < DepthImages.size(); i++)
 		{
-			vkDestroyImageView(Device.GetDevice(), DepthImageViews[i], nullptr);
-			vkDestroyImage(Device.GetDevice(), DepthImages[i], nullptr);
-			vkFreeMemory(Device.GetDevice(), DepthImageMemorys[i], nullptr);
+			if (DepthImageViews[i] != VK_NULL_HANDLE)
+			{
+				vkDestroyImageView(Device.GetDevice(), DepthImageViews[i], nullptr);
+			}
+			if (DepthImages[i] != VK_NULL_HANDLE)
+			{
+				vkDestroyImage(Device.GetDevice(), DepthImages[i], nullptr);
+			}
+			if (DepthImageMemorys[i] != VK_NULL_HANDLE)
+			{
+				vkFreeMemory(Device.GetDevice(), DepthImageMemorys[i], nullptr);
+			}
 		}
 
 		for (auto Framebuffer : SwapChainFramebuffers)
 		{
-			vkDestroyFramebuffer(Device.GetDevice(), Framebuffer, nullptr);
+			if (Framebuffer != VK_NULL_HANDLE)
+			{
+				vkDestroyFramebuffer(Device.GetDevice(), Framebuffer, nullptr);
+			}
 		}
 
-		vkDestroyRenderPass(Device.GetDevice(), RenderPass, nullptr);
-
-		// cleanup synchronization objects
-		for (size_t i = 0; i < static_cast<size_t>(MaxFramesInFlight); i++)
+		if (RenderPass != VK_NULL_HANDLE)
 		{
-			vkDestroySemaphore(Device.GetDevice(), RenderFinishedSemaphores[i], nullptr);
-			vkDestroySemaphore(Device.GetDevice(), ImageAvailableSemaphores[i], nullptr);
-			vkDestroyFence(Device.GetDevice(), InFlightFences[i], nullptr);
+			vkDestroyRenderPass(Device.GetDevice(), RenderPass, nullptr);
+		}
+
+		for (size_t i = 0; i < ImageAvailableSemaphores.size(); i++)
+		{
+			if (RenderFinishedSemaphores[i] != VK_NULL_HANDLE)
+			{
+				vkDestroySemaphore(Device.GetDevice(), RenderFinishedSemaphores[i], nullptr);
+			}
+			if (ImageAvailableSemaphores[i] != VK_NULL_HANDLE)
+			{
+				vkDestroySemaphore(Device.GetDevice(), ImageAvailableSemaphores[i], nullptr);
+			}
+			if (InFlightFences[i] != VK_NULL_HANDLE)
+			{
+				vkDestroyFence(Device.GetDevice(), InFlightFences[i], nullptr);
+			}
 		}
 	}
 
@@ -123,7 +162,7 @@ namespace BloodMoon
 
 		auto Result = vkQueuePresentKHR(Device.PresentQueue(), &PresentInfo);
 
-		CurrentFrame = (CurrentFrame + 1) % static_cast<size_t>(MaxFramesInFlight);
+		CurrentFrame = (CurrentFrame + 1) % MaxFramesInFlight;
 
 		return Result;
 	}
@@ -375,7 +414,7 @@ namespace BloodMoon
 		FenceInfo.sType = VK_STRUCTURE_TYPE_FENCE_CREATE_INFO;
 		FenceInfo.flags = VK_FENCE_CREATE_SIGNALED_BIT;
 
-		for (size_t i = 0; i < static_cast<size_t>(MaxFramesInFlight); i++)
+		for (size_t i = 0; i < MaxFramesInFlight; i++)
 		{
 			if (vkCreateSemaphore(Device.GetDevice(), &SemaphoreInfo, nullptr, &ImageAvailableSemaphores[i]) !=
 					VK_SUCCESS ||
@@ -410,7 +449,9 @@ namespace BloodMoon
 		{
 			if (AvailablePresentMode == VK_PRESENT_MODE_MAILBOX_KHR)
 			{
-				std::cout << "Present mode: Mailbox" << std::endl;
+				if (BMDevice::EnableValidationLayers) {
+					std::cout << "Present mode: Mailbox" << std::endl;
+				}
 				return AvailablePresentMode;
 			}
 		}
@@ -422,7 +463,9 @@ namespace BloodMoon
 		//   }
 		// }
 
-		std::cout << "Present mode: V-Sync" << std::endl;
+		if (BMDevice::EnableValidationLayers) {
+			std::cout << "Present mode: V-Sync" << std::endl;
+		}
 		return VK_PRESENT_MODE_FIFO_KHR;
 	}
 
@@ -446,7 +489,7 @@ namespace BloodMoon
 		}
 	}
 
-	VkFormat BMSwapChain::FindDepthFormat()
+	VkFormat BMSwapChain::FindDepthFormat() const
 	{
 		return Device.FindSupportedFormat(
 			{VK_FORMAT_D32_SFLOAT, VK_FORMAT_D32_SFLOAT_S8_UINT, VK_FORMAT_D24_UNORM_S8_UINT},

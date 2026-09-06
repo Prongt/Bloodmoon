@@ -1,5 +1,7 @@
 #include "BMGame.h"
 
+#include <array>
+#include <stdexcept>
 
 
 namespace BloodMoon
@@ -102,9 +104,9 @@ namespace BloodMoon
         }
         
         Result = SwapChain.SubmitCommandBuffers(&CommandBuffers[ImageIndex], &ImageIndex);
-        if (Result != VK_SUCCESS)
+        if (Result != VK_SUCCESS && Result != VK_SUBOPTIMAL_KHR)
         {
-            throw std::runtime_error("failed to submit command buffers!");
+            throw std::runtime_error("failed to present swap chain image!");
         }
     }
     

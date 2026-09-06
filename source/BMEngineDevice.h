@@ -24,9 +24,9 @@ struct QueueFamilyIndices {
 class BMDevice {
 public:
 #ifdef NDEBUG
-	const bool EnableValidationLayers = false;
+	static constexpr bool EnableValidationLayers = false;
 #else
-	const bool EnableValidationLayers = true;
+	static constexpr bool EnableValidationLayers = true;
 #endif
 	
 	BMDevice(BMWindow &Window);
@@ -85,24 +85,25 @@ private:
 	std::vector<const char *> GetRequiredExtensions() const;
 	bool CheckValidationLayerSupport() const;
 	QueueFamilyIndices FindQueueFamilies(VkPhysicalDevice Device) const;
-	void populateDebugMessengerCreateInfo(VkDebugUtilsMessengerCreateInfoEXT &CreateInfo);
-	void HasGflwRequiredInstanceExtensions() const;
+	void PopulateDebugMessengerCreateInfo(VkDebugUtilsMessengerCreateInfoEXT &CreateInfo);
+	void CheckGlfwRequiredInstanceExtensions() const;
 	bool CheckDeviceExtensionSupport(VkPhysicalDevice Device) const;
 	SwapChainSupportDetails QuerySwapChainSupport(VkPhysicalDevice Device) const;
+	void Cleanup();
 
-	VkInstance Instance;
-	VkDebugUtilsMessengerEXT DebugMessenger;
+	VkInstance Instance = VK_NULL_HANDLE;
+	VkDebugUtilsMessengerEXT DebugMessenger = VK_NULL_HANDLE;
 	VkPhysicalDevice PhysicalDevice = VK_NULL_HANDLE;
 	BMWindow &Window;
-	VkCommandPool CommandPool;
-	
-	VkDevice Device_;
-	VkSurfaceKHR Surface_;
-	VkQueue GraphicsQueue_;
-	VkQueue PresentQueue_;
+	VkCommandPool CommandPool = VK_NULL_HANDLE;
+
+	VkDevice Device_ = VK_NULL_HANDLE;
+	VkSurfaceKHR Surface_ = VK_NULL_HANDLE;
+	VkQueue GraphicsQueue_ = VK_NULL_HANDLE;
+	VkQueue PresentQueue_ = VK_NULL_HANDLE;
 	
 	const std::vector<const char *> ValidationLayers = {"VK_LAYER_KHRONOS_validation"};
 	const std::vector<const char *> DeviceExtensions = {VK_KHR_SWAPCHAIN_EXTENSION_NAME};
 };
 
-}  // namespace lve
+}  // namespace BloodMoon

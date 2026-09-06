@@ -110,7 +110,19 @@ New code must be clean under these flags before it is considered done.
 
 ## Shaders
 
-`shaders/` is copied next to the binary by a `POST_BUILD` custom command, so
-runtime relative paths resolve regardless of launch working directory. SPIR-V
-is expected under `shaders/`; recompiling shaders is outside CMake — do not
-add a shader-build step unless asked.
+`shaders/` holds GLSL source files (`.vert`, `.frag`, `.comp`, `.geom`,
+`.tesc`, `.tese`). CMake compiles them to SPIR-V automatically:
+
+- `find_program(GLSL_COMPILER)` locates `glslc` (shaderc) or `glslangValidator`
+  at configure time; the build hard-fails if neither is found.
+- One custom command per shader source emits `<source>.spv` next to the source.
+  `.spv` files are gitignored.
+- The `BloodmoonShaders` custom target aggregates all shader outputs; the
+  `CopyShaders` custom target copies the `shaders/` directory next to the
+  executable so runtime relative paths resolve regardless of launch working
+  directory. Both targets are dependencies of `bloodmoon`.
+- New shader sources are picked up automatically on reconfigure via `file(GLOB
+  CONFIGURE_DEPENDS)`.
+
+Do not add a new shader-build mechanism; the existing CMake targets handle
+compilation and copying.

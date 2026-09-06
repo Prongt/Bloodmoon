@@ -9,13 +9,41 @@ namespace BloodMoon
 	BMPipeline::BMPipeline(BMDevice& Device, const PipelineConfigInfo& ConfigInfo, const std::string& VertexShaderPath, const std::string& FragmentShaderPath)
 		: Device(Device)
 	{
-		CreateGraphicsPipeline(ConfigInfo, VertexShaderPath, FragmentShaderPath);
+		try
+		{
+			CreateGraphicsPipeline(ConfigInfo, VertexShaderPath, FragmentShaderPath);
+		}
+		catch (...)
+		{
+			if (GraphicsPipeline != VK_NULL_HANDLE)
+			{
+				vkDestroyPipeline(Device.GetDevice(), GraphicsPipeline, nullptr);
+			}
+			if (VertexShaderModule != VK_NULL_HANDLE)
+			{
+				vkDestroyShaderModule(Device.GetDevice(), VertexShaderModule, nullptr);
+			}
+			if (FragmentShaderModule != VK_NULL_HANDLE)
+			{
+				vkDestroyShaderModule(Device.GetDevice(), FragmentShaderModule, nullptr);
+			}
+			throw;
+		}
 	}
 	BMPipeline::~BMPipeline()
 	{
-		vkDestroyShaderModule(Device.GetDevice(), VertexShaderModule, nullptr);
-		vkDestroyShaderModule(Device.GetDevice(), FragmentShaderModule, nullptr);
-		vkDestroyPipeline(Device.GetDevice(), GraphicsPipeline, nullptr);
+		if (VertexShaderModule != VK_NULL_HANDLE)
+		{
+			vkDestroyShaderModule(Device.GetDevice(), VertexShaderModule, nullptr);
+		}
+		if (FragmentShaderModule != VK_NULL_HANDLE)
+		{
+			vkDestroyShaderModule(Device.GetDevice(), FragmentShaderModule, nullptr);
+		}
+		if (GraphicsPipeline != VK_NULL_HANDLE)
+		{
+			vkDestroyPipeline(Device.GetDevice(), GraphicsPipeline, nullptr);
+		}
 	}
 	
 	std::vector<char> BMPipeline::ReadFile(const std::string& Filepath)
@@ -27,12 +55,20 @@ namespace BloodMoon
 			throw std::runtime_error("Failed to open file: " + Filepath);
 		}
 
-		const std::streamsize FileSize = File.tellg();
+		const std::streampos EndPos = File.tellg();
+		if (EndPos == std::streampos(-1))
+		{
+			throw std::runtime_error("Failed to determine file size: " + Filepath);
+		}
+		const std::streamsize FileSize = EndPos;
 		std::vector<char> Buffer(static_cast<std::vector<char>::size_type>(FileSize));
-	
+
 		File.seekg(0);
 		File.read(Buffer.data(), FileSize);
-		File.close();
+		if (File.gcount() != FileSize)
+		{
+			throw std::runtime_error("Failed to read entire file: " + Filepath);
+		}
 		return Buffer;
 	}
 

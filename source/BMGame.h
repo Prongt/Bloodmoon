@@ -18,6 +18,8 @@ namespace BloodMoon
 
         BMGame(const BMGame &) = delete;
         BMGame &operator=(const BMGame &) = delete;
+        BMGame(BMGame &&) = delete;
+        BMGame &operator=(BMGame &&) = delete;
         
         void Run();
     
@@ -31,7 +33,7 @@ namespace BloodMoon
         BMDevice Device{Window};
         BMSwapChain SwapChain{Device, Window.GetExtent()};
         std::unique_ptr<BMPipeline> Pipeline;
-        VkPipelineLayout PipelineLayout;
+        VkPipelineLayout PipelineLayout = VK_NULL_HANDLE;
         std::vector<VkCommandBuffer> CommandBuffers;
     };
 }
