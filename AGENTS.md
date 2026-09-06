@@ -17,6 +17,27 @@ cmake --build cmake-build-debug
 and regenerate. `source/` is the source root; `source/main.cpp` is the entry
 point that produces the `bloodmoon` executable.
 
+## Architecture
+
+Single executable, no libraries. Everything lives under `source/`, collected
+by `file(GLOB_RECURSE)` in `CMakeLists.txt` — adding a new `.h`/`.cpp` pair
+under `source/` is picked up automatically on the next configure; no manual
+registration. Module map:
+
+```
+source/main.cpp        int main(); constructs BloodMoon::BMApp and runs it
+source/BMApp.{h,cpp}   Top-level engine loop (Run/DrawFrame), owns the pipeline
+source/BMWindow.{h,cpp}        GLFW window + surface creation
+source/BMEngineDevice.{h,cpp} Vulkan instance/physical/logical device, queues,
+                              command pool, buffer/image helpers (class is BMDevice)
+source/BMSwapChain.{h,cpp}    Swapchain, image views, render pass, framebuffers
+source/BMPipeline.{h,cpp}     Graphics pipeline wrapper
+```
+
+All types live in the `namespace BloodMoon`. Vulkan types and calls are used
+directly — no abstraction layer. Follow the existing minimal style rather than
+introducing a renderer framework unless asked.
+
 ## Toolchain
 
 - C++23 (`CMAKE_CXX_STANDARD 23`, required, no extensions).
@@ -43,7 +64,53 @@ New code must be clean under these flags before it is considered done.
   as the reference style. `#define GLFW_INCLUDE_VULKAN` before `GLFW/glfw3.h`.
   `GLM_FORCE_RADIANS` and `GLM_FORCE_DEPTH_ZERO_TO_ONE` before GLM headers.
 - Keep `source/` as the include root (`target_include_directories ... source`).
-  Prefer `#include "..."` for project headers, `#include <...>` for external.
-- Vulkan types and calls are used directly (no abstraction layer yet). Follow
-  the existing minimal style rather than introducing a renderer framework
+  Prefer `#include "..."` for project headers, `#include <...>` for external
+  and std-lib headers.
+- Header guard: `#pragma once` (every existing header).
+- Include order: own header's corresponding `.h` first (in `.cpp`), then std-lib,
+  then project headers, then external. Group with a blank line between groups
+  where the file already does so.
+
+### Naming
+
+- Namespace: `BloodMoon` (PascalCase), one per file.
+- Classes: `BM` prefix + PascalCase noun — `BMApp`, `BMWindow`, `BMDevice`,
+  `BMSwapChain`, `BMPipeline`. New engine types should follow the `BM` prefix.
+  Note: `BMEngineDevice.{h,cpp}` defines class `BMDevice` (file name and class
+  name differ) — match the existing class name when editing, do not rename
   unless asked.
+- Structs: PascalCase, no prefix (`SwapChainSupportDetails`,
+  `QueueFamilyIndices`).
+- Methods: PascalCase (`Run`, `CreatePipeline`, `DrawFrame`, `GetExtent`).
+- Members: PascalCase. Private Vulkan handles use a trailing underscore when a
+  name would collide with an accessor (`Device_`, `Surface_`, `GraphicsQueue_`,
+  `PresentQueue_`); otherwise no suffix (`Instance`, `CommandPool`). Match the
+  surrounding file's choice.
+- Constants: `static constexpr` in PascalCase (`WIDTH`, `HEIGHT`).
+
+### Ownership & non-copyability
+
+- Engine modules are non-copyable: delete the copy ctor and copy assignment.
+  `BMDevice` also deletes move. Follow the existing pattern for new owning
+  types.
+- `BMApp` owns its pipeline via `std::unique_ptr<BMPipeline>`; window, device,
+  and swapchain are held by value as direct members. Constructor argument
+  order in `BMApp` is significant (members initialize in declaration order).
+- Vulkan handles owned by a class are created in its constructor and
+  destroyed in its destructor.
+
+### Style notes
+
+- Indentation is mixed across files (some tabs, some spaces). Match the
+  file you are editing; do not reformat untouched code.
+- Brace style: Allman (opening brace on its own line) in `main.cpp` and most
+  modules; `BMEngineDevice` uses K&R in places. Match the surrounding file.
+- Prefer `{}`-initializer construction for narrowing-sensitive and value
+  initialization (`BloodMoon::BMApp Game{}`, `VkPhysicalDevice = VK_NULL_HANDLE`).
+
+## Shaders
+
+`shaders/` is copied next to the binary by a `POST_BUILD` custom command, so
+runtime relative paths resolve regardless of launch working directory. SPIR-V
+is expected under `shaders/`; recompiling shaders is outside CMake — do not
+add a shader-build step unless asked.
