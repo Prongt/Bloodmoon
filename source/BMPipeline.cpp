@@ -112,6 +112,11 @@ namespace BloodMoon
 			throw std::runtime_error("Failed to create shader module");
 		}
 	}
+
+	void BMPipeline::Bind(VkCommandBuffer CommandBuffer)
+	{
+		vkCmdBindPipeline(CommandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, GraphicsPipeline);
+	}
 	
 	PipelineConfigInfo BMPipeline::DefaultPipelineConfigInfo(const uint32_t Width, const uint32_t Height)
 	{
