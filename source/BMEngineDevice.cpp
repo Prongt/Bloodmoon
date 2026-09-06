@@ -161,14 +161,10 @@ void BMDevice::CreateLogicalDevice() {
 	createInfo.enabledExtensionCount = static_cast<uint32_t>(DeviceExtensions.size());
 	createInfo.ppEnabledExtensionNames = DeviceExtensions.data();
 
-	// might not really be necessary anymore because device specific validation layers
-	// have been deprecated
-	if (EnableValidationLayers) {
-		createInfo.enabledLayerCount = static_cast<uint32_t>(ValidationLayers.size());
-		createInfo.ppEnabledLayerNames = ValidationLayers.data();
-	} else {
-		createInfo.enabledLayerCount = 0;
-	}
+	// Device-level validation layers are deprecated since Vulkan 1.0;
+	// enabledLayerCount must be 0 per VUID-VkDeviceCreateInfo-enabledLayerCount-12384.
+	// Validation is handled at the instance level only.
+	createInfo.enabledLayerCount = 0;
 
 	if (vkCreateDevice(PhysicalDevice, &createInfo, nullptr, &Device_) != VK_SUCCESS) {
 		throw std::runtime_error("failed to create logical device!");
