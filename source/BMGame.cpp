@@ -115,5 +115,7 @@ namespace BloodMoon
             glfwPollEvents();
             DrawFrame();
         }
+        
+        vkDeviceWaitIdle(Device.GetDevice());
     }
 }

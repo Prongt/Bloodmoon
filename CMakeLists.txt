@@ -68,10 +68,68 @@ target_link_libraries(bloodmoon
         glfw
 )
 
+# --- Shader compilation -------------------------------------------------------
+# Locate a SPIR-V compiler, preferring glslc (shaderc) and falling back to
+# glslangValidator. Hard-fail at configure time if neither is available.
+find_program(GLSL_COMPILER
+    NAMES glslc glslangValidator
+    REQUIRED
+)
+
+# glslc produces Vulkan SPIR-V by default; glslangValidator needs -V to target it.
+if(GLSL_COMPILER MATCHES "glslangValidator")
+    set(GLSL_COMPILE_FLAGS -V)
+else()
+    set(GLSL_COMPILE_FLAGS)
+endif()
+
+# Glob all shader sources so new stages are picked up on reconfigure.
+file(GLOB SHADER_SOURCES CONFIGURE_DEPENDS
+    "${CMAKE_CURRENT_SOURCE_DIR}/shaders/*.vert"
+    "${CMAKE_CURRENT_SOURCE_DIR}/shaders/*.frag"
+    "${CMAKE_CURRENT_SOURCE_DIR}/shaders/*.comp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/shaders/*.geom"
+    "${CMAKE_CURRENT_SOURCE_DIR}/shaders/*.tesc"
+    "${CMAKE_CURRENT_SOURCE_DIR}/shaders/*.tese"
+)
+
+# One custom command per shader, emitting <source>.spv next to the source.
+# .spv files are gitignored, so this writes into the source tree without churn.
+set(SHADER_OUTPUTS "")
+foreach(SHADER_SOURCE ${SHADER_SOURCES})
+    set(SHADER_OUTPUT "${SHADER_SOURCE}.spv")
+    get_filename_component(SHADER_NAME "${SHADER_SOURCE}" NAME)
+    add_custom_command(
+        OUTPUT "${SHADER_OUTPUT}"
+        COMMAND "${GLSL_COMPILER}" ${GLSL_COMPILE_FLAGS} -o "${SHADER_OUTPUT}" "${SHADER_SOURCE}"
+        DEPENDS "${SHADER_SOURCE}"
+        COMMENT "Compiling SPIR-V: ${SHADER_NAME}"
+        VERBATIM
+    )
+    list(APPEND SHADER_OUTPUTS "${SHADER_OUTPUT}")
+endforeach()
+
+# Aggregate target for shader-only rebuilds: cmake --build ... --target BloodmoonShaders
+add_custom_target(BloodmoonShaders ALL
+    DEPENDS ${SHADER_OUTPUTS}
+)
+
+# Compile shaders before linking bloodmoon.
+add_dependencies(bloodmoon BloodmoonShaders)
+
 # Copy shaders next to the executable so relative paths resolve at runtime
 # regardless of the working directory the binary is launched from.
-add_custom_command(TARGET bloodmoon POST_BUILD
+# A POST_BUILD command only fires when bloodmoon relinks, so a shader-only
+# edit would leave the build-dir copy stale. Use a custom target instead:
+# custom targets have no output stamp and re-run every build, guaranteeing
+# the copy always reflects the freshly compiled .spv files.
+add_custom_target(CopyShaders ALL
     COMMAND ${CMAKE_COMMAND} -E copy_directory
-    ${CMAKE_CURRENT_SOURCE_DIR}/shaders
-    $<TARGET_FILE_DIR:bloodmoon>/shaders
+        ${CMAKE_CURRENT_SOURCE_DIR}/shaders
+        $<TARGET_FILE_DIR:bloodmoon>/shaders
+    DEPENDS ${SHADER_OUTPUTS}
+    COMMENT "Copying shaders next to executable"
+    VERBATIM
 )
+add_dependencies(CopyShaders BloodmoonShaders)
+add_dependencies(bloodmoon CopyShaders)
