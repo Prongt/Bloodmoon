@@ -67,13 +67,20 @@ namespace BloodMoon
 		VertexInputInfo.pVertexAttributeDescriptions = nullptr;
 		VertexInputInfo.pVertexBindingDescriptions = nullptr;
 		
+		VkPipelineViewportStateCreateInfo ViewportInfo{};
+		ViewportInfo.sType = VK_STRUCTURE_TYPE_PIPELINE_VIEWPORT_STATE_CREATE_INFO;
+		ViewportInfo.viewportCount = 1;
+		ViewportInfo.pViewports = &ConfigInfo.Viewport;
+		ViewportInfo.scissorCount = 1;
+		ViewportInfo.pScissors = &ConfigInfo.Scissor;
+		
 		VkGraphicsPipelineCreateInfo PipelineInfo{};
 		PipelineInfo.sType = VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO;
 		PipelineInfo.stageCount = 2;
 		PipelineInfo.pStages = ShaderStages;
 		PipelineInfo.pVertexInputState = &VertexInputInfo;
 		PipelineInfo.pInputAssemblyState = &ConfigInfo.InputAssemblyInfo;
-		PipelineInfo.pViewportState = &ConfigInfo.ViewportInfo;
+		PipelineInfo.pViewportState = &ViewportInfo;
 		PipelineInfo.pMultisampleState = &ConfigInfo.MultisampleInfo;
 		PipelineInfo.pRasterizationState = &ConfigInfo.RasterizationInfo;
 		PipelineInfo.pColorBlendState = &ConfigInfo.ColorBlendInfo;
@@ -122,12 +129,6 @@ namespace BloodMoon
 		
 		ConfigInfo.Scissor.offset = { 0, 0 };
 		ConfigInfo.Scissor.extent = { Width, Height };
-		
-		ConfigInfo.ViewportInfo.sType = VK_STRUCTURE_TYPE_PIPELINE_VIEWPORT_STATE_CREATE_INFO;
-		ConfigInfo.ViewportInfo.viewportCount = 1;
-		ConfigInfo.ViewportInfo.pViewports = &ConfigInfo.Viewport;
-		ConfigInfo.ViewportInfo.scissorCount = 1;
-		ConfigInfo.ViewportInfo.pScissors = &ConfigInfo.Scissor;
 		
 		ConfigInfo.RasterizationInfo.sType = VK_STRUCTURE_TYPE_PIPELINE_RASTERIZATION_STATE_CREATE_INFO;
 		ConfigInfo.RasterizationInfo.depthClampEnable = VK_FALSE;

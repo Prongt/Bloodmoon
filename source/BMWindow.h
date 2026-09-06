@@ -9,7 +9,7 @@ namespace BloodMoon
 class BMWindow
 {
 public:
-    BMWindow(const int32_t Width, const int32_t Height, const std::string& Title);
+    BMWindow(const uint32_t Width, const uint32_t Height, const std::string& Title);
     ~BMWindow();
 	void createWindowSurface(VkInstance Instance, VkSurfaceKHR* Surface);
 
@@ -18,12 +18,13 @@ public:
     BMWindow& operator=(const BMWindow&) = delete;
     
     bool ShouldClose() const;
+    VkExtent2D GetExtent() {return {WindowWidth, WindowHeight};};
 
 private:
     void InitWindow();
     
-    const int32_t WindowWidth = 1280;
-    const int32_t WindowHeight = 720;
+    const uint32_t WindowWidth = 1280;
+    const uint32_t WindowHeight = 720;
     
     std::string WindowTitle;
     

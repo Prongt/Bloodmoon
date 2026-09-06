@@ -10,7 +10,6 @@ namespace BloodMoon
 	{
 		VkViewport Viewport;
 		VkRect2D Scissor;
-		VkPipelineViewportStateCreateInfo ViewportInfo;
 		VkPipelineInputAssemblyStateCreateInfo InputAssemblyInfo;
 		VkPipelineRasterizationStateCreateInfo RasterizationInfo;
 		VkPipelineMultisampleStateCreateInfo MultisampleInfo;
@@ -40,8 +39,8 @@ namespace BloodMoon
 		void CreateShaderModule(const std::vector<char>& ShaderCode, VkShaderModule& ShaderModule);
 		
 		BMDevice& Device;
-		[[maybe_unused]] VkPipeline GraphicsPipeline;
-		[[maybe_unused]] VkShaderModule VertexShaderModule;
-		[[maybe_unused]] VkShaderModule FragmentShaderModule;
+		VkPipeline GraphicsPipeline;
+		VkShaderModule VertexShaderModule;
+		VkShaderModule FragmentShaderModule;
 	};
 }

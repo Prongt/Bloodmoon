@@ -2,7 +2,7 @@
 
 namespace BloodMoon
 {
-    BMWindow::BMWindow(int32_t Width, int32_t Height, const std::string& Title)
+    BMWindow::BMWindow(uint32_t Width, uint32_t Height, const std::string& Title)
         : WindowWidth(Width), WindowHeight(Height), WindowTitle(Title)
     {
         InitWindow();
@@ -31,6 +31,6 @@ namespace BloodMoon
         glfwInit();
         glfwWindowHint(GLFW_CLIENT_API, GLFW_NO_API);
         glfwWindowHint(GLFW_RESIZABLE, GLFW_FALSE);
-        Window = glfwCreateWindow(WindowWidth, WindowHeight, WindowTitle.c_str(), nullptr, nullptr);
+        Window = glfwCreateWindow(static_cast<int>(WindowWidth), static_cast<int>(WindowHeight), WindowTitle.c_str(), nullptr, nullptr);
     }
 }
