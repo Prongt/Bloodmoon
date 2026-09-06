@@ -79,12 +79,17 @@ namespace BloodMoon
 			vkDestroyRenderPass(Device.GetDevice(), RenderPass, nullptr);
 		}
 
+		for (auto Semaphore : RenderFinishedSemaphores)
+		{
+			if (Semaphore != VK_NULL_HANDLE)
+			{
+				vkDestroySemaphore(Device.GetDevice(), Semaphore, nullptr);
+			}
+		}
+		RenderFinishedSemaphores.clear();
+
 		for (size_t i = 0; i < ImageAvailableSemaphores.size(); i++)
 		{
-			if (RenderFinishedSemaphores[i] != VK_NULL_HANDLE)
-			{
-				vkDestroySemaphore(Device.GetDevice(), RenderFinishedSemaphores[i], nullptr);
-			}
 			if (ImageAvailableSemaphores[i] != VK_NULL_HANDLE)
 			{
 				vkDestroySemaphore(Device.GetDevice(), ImageAvailableSemaphores[i], nullptr);
@@ -137,7 +142,7 @@ namespace BloodMoon
 		SubmitInfo.commandBufferCount = 1;
 		SubmitInfo.pCommandBuffers = Buffers;
 
-		VkSemaphore SignalSemaphores[] = {RenderFinishedSemaphores[CurrentFrame]};
+		VkSemaphore SignalSemaphores[] = {RenderFinishedSemaphores[*ImageIndex]};
 		SubmitInfo.signalSemaphoreCount = 1;
 		SubmitInfo.pSignalSemaphores = SignalSemaphores;
 
@@ -403,7 +408,7 @@ namespace BloodMoon
 	void BMSwapChain::CreateSyncObjects()
 	{
 		ImageAvailableSemaphores.resize(MaxFramesInFlight);
-		RenderFinishedSemaphores.resize(MaxFramesInFlight);
+		RenderFinishedSemaphores.resize(ImageCount());
 		InFlightFences.resize(MaxFramesInFlight);
 		ImagesInFlight.resize(ImageCount(), VK_NULL_HANDLE);
 
@@ -418,11 +423,18 @@ namespace BloodMoon
 		{
 			if (vkCreateSemaphore(Device.GetDevice(), &SemaphoreInfo, nullptr, &ImageAvailableSemaphores[i]) !=
 					VK_SUCCESS ||
-				vkCreateSemaphore(Device.GetDevice(), &SemaphoreInfo, nullptr, &RenderFinishedSemaphores[i]) !=
-					VK_SUCCESS ||
 				vkCreateFence(Device.GetDevice(), &FenceInfo, nullptr, &InFlightFences[i]) != VK_SUCCESS)
 			{
 				throw std::runtime_error("failed to create synchronization objects for a frame!");
+			}
+		}
+
+		for (size_t i = 0; i < ImageCount(); i++)
+		{
+			if (vkCreateSemaphore(Device.GetDevice(), &SemaphoreInfo, nullptr, &RenderFinishedSemaphores[i]) !=
+				VK_SUCCESS)
+			{
+				throw std::runtime_error("failed to create render finished semaphore!");
 			}
 		}
 	}
