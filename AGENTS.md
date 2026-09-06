@@ -25,8 +25,8 @@ under `source/` is picked up automatically on the next configure; no manual
 registration. Module map:
 
 ```
-source/main.cpp        int main(); constructs BloodMoon::BMApp and runs it
-source/BMApp.{h,cpp}   Top-level engine loop (Run/DrawFrame), owns the pipeline
+source/main.cpp        int main(); constructs BloodMoon::BMGame and runs it
+source/BMGame.{h,cpp}  Top-level engine loop (Run/DrawFrame), owns the pipeline
 source/BMWindow.{h,cpp}        GLFW window + surface creation
 source/BMEngineDevice.{h,cpp} Vulkan instance/physical/logical device, queues,
                               command pool, buffer/image helpers (class is BMDevice)
@@ -74,7 +74,7 @@ New code must be clean under these flags before it is considered done.
 ### Naming
 
 - Namespace: `BloodMoon` (PascalCase), one per file.
-- Classes: `BM` prefix + PascalCase noun — `BMApp`, `BMWindow`, `BMDevice`,
+- Classes: `BM` prefix + PascalCase noun — `BMGame`, `BMWindow`, `BMDevice`,
   `BMSwapChain`, `BMPipeline`. New engine types should follow the `BM` prefix.
   Note: `BMEngineDevice.{h,cpp}` defines class `BMDevice` (file name and class
   name differ) — match the existing class name when editing, do not rename
@@ -93,9 +93,9 @@ New code must be clean under these flags before it is considered done.
 - Engine modules are non-copyable: delete the copy ctor and copy assignment.
   `BMDevice` also deletes move. Follow the existing pattern for new owning
   types.
-- `BMApp` owns its pipeline via `std::unique_ptr<BMPipeline>`; window, device,
+- `BMGame` owns its pipeline via `std::unique_ptr<BMPipeline>`; window, device,
   and swapchain are held by value as direct members. Constructor argument
-  order in `BMApp` is significant (members initialize in declaration order).
+  order in `BMGame` is significant (members initialize in declaration order).
 - Vulkan handles owned by a class are created in its constructor and
   destroyed in its destructor.
 
@@ -106,7 +106,7 @@ New code must be clean under these flags before it is considered done.
 - Brace style: Allman (opening brace on its own line) in `main.cpp` and most
   modules; `BMEngineDevice` uses K&R in places. Match the surrounding file.
 - Prefer `{}`-initializer construction for narrowing-sensitive and value
-  initialization (`BloodMoon::BMApp Game{}`, `VkPhysicalDevice = VK_NULL_HANDLE`).
+  initialization (`BloodMoon::BMGame Game{}`, `VkPhysicalDevice = VK_NULL_HANDLE`).
 
 ## Shaders
 

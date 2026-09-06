@@ -7,17 +7,17 @@
 
 namespace BloodMoon
 {
-    class BMApp
+    class BMGame
     {
     public:
         static constexpr uint32_t WIDTH = 1280;
         static constexpr uint32_t HEIGHT = 720;
-        
-        BMApp();
-        ~BMApp();
-        
-        BMApp(const BMApp &) = delete;
-        BMApp &operator=(const BMApp &) = delete;
+
+        BMGame();
+        ~BMGame();
+
+        BMGame(const BMGame &) = delete;
+        BMGame &operator=(const BMGame &) = delete;
         
         void Run();
     
