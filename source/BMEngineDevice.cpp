@@ -1,9 +1,9 @@
 #include "BMEngineDevice.h"
 
+#include <cstring>
 #include <iostream>
 #include <set>
 #include <unordered_set>
-#include <vulkan/vulkan_core.h>
 
 namespace BloodMoon {
 
@@ -464,26 +464,37 @@ VkCommandBuffer BMDevice::BeginSingleTimeCommands() const
 	allocInfo.commandBufferCount = 1;
 
 	VkCommandBuffer commandBuffer;
-	vkAllocateCommandBuffers(Device_, &allocInfo, &commandBuffer);
+	if (vkAllocateCommandBuffers(Device_, &allocInfo, &commandBuffer) != VK_SUCCESS) {
+		throw std::runtime_error("failed to allocate single-time command buffer!");
+	}
 
 	VkCommandBufferBeginInfo beginInfo{};
 	beginInfo.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;
 	beginInfo.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
 
-	vkBeginCommandBuffer(commandBuffer, &beginInfo);
+	if (vkBeginCommandBuffer(commandBuffer, &beginInfo) != VK_SUCCESS) {
+		vkFreeCommandBuffers(Device_, CommandPool, 1, &commandBuffer);
+		throw std::runtime_error("failed to begin single-time command buffer!");
+	}
 	return commandBuffer;
 }
 
 void BMDevice::EndSingleTimeCommands(const VkCommandBuffer CommandBuffer) const
 {
-	vkEndCommandBuffer(CommandBuffer);
+	if (vkEndCommandBuffer(CommandBuffer) != VK_SUCCESS) {
+		vkFreeCommandBuffers(Device_, CommandPool, 1, &CommandBuffer);
+		throw std::runtime_error("failed to end single-time command buffer!");
+	}
 
 	VkSubmitInfo submitInfo{};
 	submitInfo.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO;
 	submitInfo.commandBufferCount = 1;
 	submitInfo.pCommandBuffers = &CommandBuffer;
 
-	vkQueueSubmit(GraphicsQueue_, 1, &submitInfo, VK_NULL_HANDLE);
+	if (vkQueueSubmit(GraphicsQueue_, 1, &submitInfo, VK_NULL_HANDLE) != VK_SUCCESS) {
+		vkFreeCommandBuffers(Device_, CommandPool, 1, &CommandBuffer);
+		throw std::runtime_error("failed to submit single-time command buffer!");
+	}
 	vkQueueWaitIdle(GraphicsQueue_);
 
 	vkFreeCommandBuffers(Device_, CommandPool, 1, &CommandBuffer);

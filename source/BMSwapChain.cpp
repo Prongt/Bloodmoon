@@ -65,6 +65,9 @@ namespace BloodMoon
 				vkFreeMemory(Device.GetDevice(), DepthImageMemorys[i], nullptr);
 			}
 		}
+		DepthImages.clear();
+		DepthImageMemorys.clear();
+		DepthImageViews.clear();
 
 		for (auto Framebuffer : SwapChainFramebuffers)
 		{
@@ -73,10 +76,12 @@ namespace BloodMoon
 				vkDestroyFramebuffer(Device.GetDevice(), Framebuffer, nullptr);
 			}
 		}
+		SwapChainFramebuffers.clear();
 
 		if (RenderPass != VK_NULL_HANDLE)
 		{
 			vkDestroyRenderPass(Device.GetDevice(), RenderPass, nullptr);
+			RenderPass = VK_NULL_HANDLE;
 		}
 
 		for (auto Semaphore : RenderFinishedSemaphores)
@@ -99,6 +104,8 @@ namespace BloodMoon
 				vkDestroyFence(Device.GetDevice(), InFlightFences[i], nullptr);
 			}
 		}
+		ImageAvailableSemaphores.clear();
+		InFlightFences.clear();
 	}
 
 	VkResult BMSwapChain::AcquireNextImage(uint32_t* ImageIndex)

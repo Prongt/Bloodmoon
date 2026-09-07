@@ -29,8 +29,8 @@ namespace BloodMoon
 		void CreateVertexBuffers(const std::vector<Vertex>& Vertices);
 		
 		BMDevice& Device;
-		VkBuffer VertexBuffer;
-		VkDeviceMemory VertexBufferMemory;
-		uint32_t VertexCount;
+		VkBuffer VertexBuffer = VK_NULL_HANDLE;
+		VkDeviceMemory VertexBufferMemory = VK_NULL_HANDLE;
+		uint32_t VertexCount = 0;
 	};
 }

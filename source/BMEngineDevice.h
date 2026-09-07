@@ -14,8 +14,8 @@ struct SwapChainSupportDetails {
 };
 
 struct QueueFamilyIndices {
-	uint32_t GraphicsFamily;
-	uint32_t PresentFamily;
+	uint32_t GraphicsFamily = 0;
+	uint32_t PresentFamily = 0;
 	bool GraphicsFamilyHasValue = false;
 	bool PresentFamilyHasValue = false;
 	bool IsComplete() const { return GraphicsFamilyHasValue && PresentFamilyHasValue; }

@@ -106,6 +106,10 @@ namespace BloodMoon
         }
         
         Result = SwapChain.SubmitCommandBuffers(&CommandBuffers[ImageIndex], &ImageIndex);
+        // VK_ERROR_OUT_OF_DATE_KHR from present is a normal condition indicating the
+        // swapchain needs recreation. The window is currently non-resizable so this is
+        // unlikely, but when swapchain recreation is added this should trigger recreation
+        // rather than throwing.
         if (Result != VK_SUCCESS && Result != VK_SUBOPTIMAL_KHR)
         {
             throw std::runtime_error("failed to present swap chain image!");
@@ -114,10 +118,18 @@ namespace BloodMoon
     
     void BMGame::Run()
     {
-        while (!Window.ShouldClose())
+        try
         {
-            glfwPollEvents();
-            DrawFrame();
+            while (!Window.ShouldClose())
+            {
+                glfwPollEvents();
+                DrawFrame();
+            }
+        }
+        catch (...)
+        {
+            vkDeviceWaitIdle(Device.GetDevice());
+            throw;
         }
         
         vkDeviceWaitIdle(Device.GetDevice());
