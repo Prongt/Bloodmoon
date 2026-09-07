@@ -13,19 +13,19 @@ namespace BloodMoon
 		static constexpr size_t MaxFramesInFlight = 2;
 
 		BMSwapChain(BMDevice& Device, VkExtent2D WindowExtent);
-		~BMSwapChain();
+		~BMSwapChain() = default;
 
 		BMSwapChain(const BMSwapChain&) = delete;
 		void operator=(const BMSwapChain&) = delete;
 		BMSwapChain(BMSwapChain&&) = delete;
 		void operator=(BMSwapChain&&) = delete;
 
-		VkFramebuffer GetFrameBuffer(size_t Index) const { return SwapChainFramebuffers[Index]; }
-		VkRenderPass GetRenderPass() const { return RenderPass; }
-		VkImageView GetImageView(size_t Index) const { return SwapChainImageViews[Index]; }
+		VkFramebuffer GetFrameBuffer(size_t Index) const { return *SwapChainFramebuffers[Index]; }
+		VkRenderPass GetRenderPass() const { return *RenderPass; }
+		VkImageView GetImageView(size_t Index) const { return *SwapChainImageViews[Index]; }
 		size_t ImageCount() const { return SwapChainImages.size(); }
-		VkFormat GetSwapChainImageFormat() const { return SwapChainImageFormat; }
-		VkExtent2D GetSwapChainExtent() const { return SwapChainExtent; }
+		VkFormat GetSwapChainImageFormat() const { return static_cast<VkFormat>(SwapChainImageFormat); }
+		vk::Extent2D GetSwapChainExtent() const { return SwapChainExtent; }
 		uint32_t Width() const { return SwapChainExtent.width; }
 		uint32_t Height() const { return SwapChainExtent.height; }
 
@@ -33,10 +33,10 @@ namespace BloodMoon
 		{
 			return static_cast<float>(SwapChainExtent.width) / static_cast<float>(SwapChainExtent.height);
 		}
-		VkFormat FindDepthFormat() const;
+		vk::Format FindDepthFormat() const;
 
 		VkResult AcquireNextImage(uint32_t* ImageIndex);
-		VkResult SubmitCommandBuffers(const VkCommandBuffer* Buffers, uint32_t* ImageIndex);
+		VkResult SubmitCommandBuffers(const vk::CommandBuffer* Buffers, uint32_t* ImageIndex);
 
 	private:
 		void CreateSwapChain();
@@ -45,36 +45,35 @@ namespace BloodMoon
 		void CreateRenderPass();
 		void CreateFramebuffers();
 		void CreateSyncObjects();
-		void Cleanup();
 
 		// Helper functions
-		VkSurfaceFormatKHR ChooseSwapSurfaceFormat(
-			const std::vector<VkSurfaceFormatKHR>& AvailableFormats);
-		VkPresentModeKHR ChooseSwapPresentMode(
-			const std::vector<VkPresentModeKHR>& AvailablePresentModes);
-		VkExtent2D ChooseSwapExtent(const VkSurfaceCapabilitiesKHR& Capabilities);
+		vk::SurfaceFormatKHR ChooseSwapSurfaceFormat(
+			const std::vector<vk::SurfaceFormatKHR>& AvailableFormats);
+		vk::PresentModeKHR ChooseSwapPresentMode(
+			const std::vector<vk::PresentModeKHR>& AvailablePresentModes);
+		vk::Extent2D ChooseSwapExtent(const vk::SurfaceCapabilitiesKHR& Capabilities);
 
-		VkFormat SwapChainImageFormat{};
-		VkExtent2D SwapChainExtent{};
+		vk::Format SwapChainImageFormat{};
+		vk::Extent2D SwapChainExtent{};
 
-		std::vector<VkFramebuffer> SwapChainFramebuffers;
-		VkRenderPass RenderPass = VK_NULL_HANDLE;
+		std::vector<vk::raii::Framebuffer> SwapChainFramebuffers;
+		vk::raii::RenderPass RenderPass = nullptr;
 
-		std::vector<VkImage> DepthImages;
-		std::vector<VkDeviceMemory> DepthImageMemorys;
-		std::vector<VkImageView> DepthImageViews;
-		std::vector<VkImage> SwapChainImages;
-		std::vector<VkImageView> SwapChainImageViews;
+		std::vector<vk::raii::Image> DepthImages;
+		std::vector<vk::raii::DeviceMemory> DepthImageMemorys;
+		std::vector<vk::raii::ImageView> DepthImageViews;
+		std::vector<vk::Image> SwapChainImages;
+		std::vector<vk::raii::ImageView> SwapChainImageViews;
 
 		BMDevice& Device;
 		VkExtent2D WindowExtent;
 
-		VkSwapchainKHR SwapChain = VK_NULL_HANDLE;
+		vk::raii::SwapchainKHR SwapChain = nullptr;
 
-		std::vector<VkSemaphore> ImageAvailableSemaphores;
-		std::vector<VkSemaphore> RenderFinishedSemaphores;
-		std::vector<VkFence> InFlightFences;
-		std::vector<VkFence> ImagesInFlight;
+		std::vector<vk::raii::Semaphore> ImageAvailableSemaphores;
+		std::vector<vk::raii::Semaphore> RenderFinishedSemaphores;
+		std::vector<vk::raii::Fence> InFlightFences;
+		std::vector<vk::Fence> ImagesInFlight;
 		size_t CurrentFrame = 0;
 	};
 }

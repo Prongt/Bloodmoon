@@ -12,180 +12,72 @@ namespace BloodMoon
 	BMSwapChain::BMSwapChain(BMDevice& Device, VkExtent2D WindowExtent)
 		: Device{Device}, WindowExtent{WindowExtent}
 	{
-		try
-		{
-			CreateSwapChain();
-			CreateImageViews();
-			CreateRenderPass();
-			CreateDepthResources();
-			CreateFramebuffers();
-			CreateSyncObjects();
-		}
-		catch (...)
-		{
-			Cleanup();
-			throw;
-		}
-	}
-
-	BMSwapChain::~BMSwapChain()
-	{
-		Cleanup();
-	}
-
-	void BMSwapChain::Cleanup()
-	{
-		for (auto ImageView : SwapChainImageViews)
-		{
-			if (ImageView != VK_NULL_HANDLE)
-			{
-				vkDestroyImageView(Device.GetDevice(), ImageView, nullptr);
-			}
-		}
-		SwapChainImageViews.clear();
-
-		if (SwapChain != VK_NULL_HANDLE)
-		{
-			vkDestroySwapchainKHR(Device.GetDevice(), SwapChain, nullptr);
-			SwapChain = VK_NULL_HANDLE;
-		}
-
-		for (size_t i = 0; i < DepthImages.size(); i++)
-		{
-			if (DepthImageViews[i] != VK_NULL_HANDLE)
-			{
-				vkDestroyImageView(Device.GetDevice(), DepthImageViews[i], nullptr);
-			}
-			if (DepthImages[i] != VK_NULL_HANDLE)
-			{
-				vkDestroyImage(Device.GetDevice(), DepthImages[i], nullptr);
-			}
-			if (DepthImageMemorys[i] != VK_NULL_HANDLE)
-			{
-				vkFreeMemory(Device.GetDevice(), DepthImageMemorys[i], nullptr);
-			}
-		}
-		DepthImages.clear();
-		DepthImageMemorys.clear();
-		DepthImageViews.clear();
-
-		for (auto Framebuffer : SwapChainFramebuffers)
-		{
-			if (Framebuffer != VK_NULL_HANDLE)
-			{
-				vkDestroyFramebuffer(Device.GetDevice(), Framebuffer, nullptr);
-			}
-		}
-		SwapChainFramebuffers.clear();
-
-		if (RenderPass != VK_NULL_HANDLE)
-		{
-			vkDestroyRenderPass(Device.GetDevice(), RenderPass, nullptr);
-			RenderPass = VK_NULL_HANDLE;
-		}
-
-		for (auto Semaphore : RenderFinishedSemaphores)
-		{
-			if (Semaphore != VK_NULL_HANDLE)
-			{
-				vkDestroySemaphore(Device.GetDevice(), Semaphore, nullptr);
-			}
-		}
-		RenderFinishedSemaphores.clear();
-
-		for (size_t i = 0; i < ImageAvailableSemaphores.size(); i++)
-		{
-			if (ImageAvailableSemaphores[i] != VK_NULL_HANDLE)
-			{
-				vkDestroySemaphore(Device.GetDevice(), ImageAvailableSemaphores[i], nullptr);
-			}
-			if (InFlightFences[i] != VK_NULL_HANDLE)
-			{
-				vkDestroyFence(Device.GetDevice(), InFlightFences[i], nullptr);
-			}
-		}
-		ImageAvailableSemaphores.clear();
-		InFlightFences.clear();
+		CreateSwapChain();
+		CreateImageViews();
+		CreateRenderPass();
+		CreateDepthResources();
+		CreateFramebuffers();
+		CreateSyncObjects();
 	}
 
 	VkResult BMSwapChain::AcquireNextImage(uint32_t* ImageIndex)
 	{
-		vkWaitForFences(
-			Device.GetDevice(),
-			1,
-			&InFlightFences[CurrentFrame],
-			VK_TRUE,
-			std::numeric_limits<uint64_t>::max());
+		(void)Device.GetDevice().waitForFences(*InFlightFences[CurrentFrame], VK_TRUE, std::numeric_limits<uint64_t>::max());
 
-		VkResult Result = vkAcquireNextImageKHR(
-			Device.GetDevice(),
-			SwapChain,
+		auto [result, index] = SwapChain.acquireNextImage(
 			std::numeric_limits<uint64_t>::max(),
-			ImageAvailableSemaphores[CurrentFrame],  // must be a not signaled semaphore
-			VK_NULL_HANDLE,
-			ImageIndex);
+			*ImageAvailableSemaphores[CurrentFrame],
+			nullptr);
 
-		return Result;
+		*ImageIndex = index;
+		return static_cast<VkResult>(result);
 	}
 
 	VkResult BMSwapChain::SubmitCommandBuffers(
-		const VkCommandBuffer* Buffers, uint32_t* ImageIndex)
+		const vk::CommandBuffer* Buffers, uint32_t* ImageIndex)
 	{
-		if (ImagesInFlight[*ImageIndex] != VK_NULL_HANDLE)
+		if (ImagesInFlight[*ImageIndex] != nullptr)
 		{
-			vkWaitForFences(Device.GetDevice(), 1, &ImagesInFlight[*ImageIndex], VK_TRUE, UINT64_MAX);
+			(void)Device.GetDevice().waitForFences(ImagesInFlight[*ImageIndex], VK_TRUE, std::numeric_limits<uint64_t>::max());
 		}
-		ImagesInFlight[*ImageIndex] = InFlightFences[CurrentFrame];
+		ImagesInFlight[*ImageIndex] = *InFlightFences[CurrentFrame];
 
-		VkSubmitInfo SubmitInfo = {};
-		SubmitInfo.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO;
+		vk::PipelineStageFlags waitStages = vk::PipelineStageFlagBits::eColorAttachmentOutput;
+		vk::SubmitInfo submitInfo{
+			.waitSemaphoreCount = 1,
+			.pWaitSemaphores = &*ImageAvailableSemaphores[CurrentFrame],
+			.pWaitDstStageMask = &waitStages,
+			.commandBufferCount = 1,
+			.pCommandBuffers = Buffers,
+			.signalSemaphoreCount = 1,
+			.pSignalSemaphores = &*RenderFinishedSemaphores[*ImageIndex],
+		};
 
-		VkSemaphore WaitSemaphores[] = {ImageAvailableSemaphores[CurrentFrame]};
-		VkPipelineStageFlags WaitStages[] = {VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT};
-		SubmitInfo.waitSemaphoreCount = 1;
-		SubmitInfo.pWaitSemaphores = WaitSemaphores;
-		SubmitInfo.pWaitDstStageMask = WaitStages;
+		Device.GetDevice().resetFences(*InFlightFences[CurrentFrame]);
+		Device.GraphicsQueue().submit(submitInfo, *InFlightFences[CurrentFrame]);
 
-		SubmitInfo.commandBufferCount = 1;
-		SubmitInfo.pCommandBuffers = Buffers;
+		vk::PresentInfoKHR presentInfo{
+			.waitSemaphoreCount = 1,
+			.pWaitSemaphores = &*RenderFinishedSemaphores[*ImageIndex],
+			.swapchainCount = 1,
+			.pSwapchains = &*SwapChain,
+			.pImageIndices = ImageIndex,
+		};
 
-		VkSemaphore SignalSemaphores[] = {RenderFinishedSemaphores[*ImageIndex]};
-		SubmitInfo.signalSemaphoreCount = 1;
-		SubmitInfo.pSignalSemaphores = SignalSemaphores;
-
-		vkResetFences(Device.GetDevice(), 1, &InFlightFences[CurrentFrame]);
-		if (vkQueueSubmit(Device.GraphicsQueue(), 1, &SubmitInfo, InFlightFences[CurrentFrame]) !=
-			VK_SUCCESS)
-		{
-			throw std::runtime_error("failed to submit draw command buffer!");
-		}
-
-		VkPresentInfoKHR PresentInfo = {};
-		PresentInfo.sType = VK_STRUCTURE_TYPE_PRESENT_INFO_KHR;
-
-		PresentInfo.waitSemaphoreCount = 1;
-		PresentInfo.pWaitSemaphores = SignalSemaphores;
-
-		VkSwapchainKHR SwapChains[] = {SwapChain};
-		PresentInfo.swapchainCount = 1;
-		PresentInfo.pSwapchains = SwapChains;
-
-		PresentInfo.pImageIndices = ImageIndex;
-
-		auto Result = vkQueuePresentKHR(Device.PresentQueue(), &PresentInfo);
+		auto result = Device.PresentQueue().presentKHR(presentInfo);
 
 		CurrentFrame = (CurrentFrame + 1) % MaxFramesInFlight;
 
-		return Result;
+		return static_cast<VkResult>(result);
 	}
 
 	void BMSwapChain::CreateSwapChain()
 	{
 		SwapChainSupportDetails SwapChainSupport = Device.GetSwapChainSupport();
 
-		VkSurfaceFormatKHR SurfaceFormat = ChooseSwapSurfaceFormat(SwapChainSupport.Formats);
-		VkPresentModeKHR PresentMode = ChooseSwapPresentMode(SwapChainSupport.PresentModes);
-		VkExtent2D Extent = ChooseSwapExtent(SwapChainSupport.Capabilities);
+		vk::SurfaceFormatKHR SurfaceFormat = ChooseSwapSurfaceFormat(SwapChainSupport.Formats);
+		vk::PresentModeKHR PresentMode = ChooseSwapPresentMode(SwapChainSupport.PresentModes);
+		vk::Extent2D Extent = ChooseSwapExtent(SwapChainSupport.Capabilities);
 
 		uint32_t ImageCount = SwapChainSupport.Capabilities.minImageCount + 1;
 		if (SwapChainSupport.Capabilities.maxImageCount > 0 &&
@@ -194,53 +86,40 @@ namespace BloodMoon
 			ImageCount = SwapChainSupport.Capabilities.maxImageCount;
 		}
 
-		VkSwapchainCreateInfoKHR CreateInfo = {};
-		CreateInfo.sType = VK_STRUCTURE_TYPE_SWAPCHAIN_CREATE_INFO_KHR;
-		CreateInfo.surface = Device.Surface();
-
-		CreateInfo.minImageCount = ImageCount;
-		CreateInfo.imageFormat = SurfaceFormat.format;
-		CreateInfo.imageColorSpace = SurfaceFormat.colorSpace;
-		CreateInfo.imageExtent = Extent;
-		CreateInfo.imageArrayLayers = 1;
-		CreateInfo.imageUsage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
+		vk::SwapchainCreateInfoKHR createInfo{
+			.surface = *Device.Surface(),
+			.minImageCount = ImageCount,
+			.imageFormat = SurfaceFormat.format,
+			.imageColorSpace = SurfaceFormat.colorSpace,
+			.imageExtent = Extent,
+			.imageArrayLayers = 1,
+			.imageUsage = vk::ImageUsageFlagBits::eColorAttachment,
+		};
 
 		QueueFamilyIndices Indices = Device.FindPhysicalQueueFamilies();
-		uint32_t QueueFamilyIndices[] = {Indices.GraphicsFamily, Indices.PresentFamily};
+		std::array<uint32_t, 2> queueFamilyIndices = {Indices.GraphicsFamily, Indices.PresentFamily};
 
 		if (Indices.GraphicsFamily != Indices.PresentFamily)
 		{
-			CreateInfo.imageSharingMode = VK_SHARING_MODE_CONCURRENT;
-			CreateInfo.queueFamilyIndexCount = 2;
-			CreateInfo.pQueueFamilyIndices = QueueFamilyIndices;
+			createInfo.imageSharingMode = vk::SharingMode::eConcurrent;
+			createInfo.queueFamilyIndexCount = 2;
+			createInfo.pQueueFamilyIndices = queueFamilyIndices.data();
 		}
 		else
 		{
-			CreateInfo.imageSharingMode = VK_SHARING_MODE_EXCLUSIVE;
-			CreateInfo.queueFamilyIndexCount = 0;      // Optional
-			CreateInfo.pQueueFamilyIndices = nullptr;  // Optional
+			createInfo.imageSharingMode = vk::SharingMode::eExclusive;
+			createInfo.queueFamilyIndexCount = 0;
+			createInfo.pQueueFamilyIndices = nullptr;
 		}
 
-		CreateInfo.preTransform = SwapChainSupport.Capabilities.currentTransform;
-		CreateInfo.compositeAlpha = VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR;
+		createInfo.preTransform = SwapChainSupport.Capabilities.currentTransform;
+		createInfo.compositeAlpha = vk::CompositeAlphaFlagBitsKHR::eOpaque;
+		createInfo.presentMode = PresentMode;
+		createInfo.clipped = VK_TRUE;
+		createInfo.oldSwapchain = nullptr;
 
-		CreateInfo.presentMode = PresentMode;
-		CreateInfo.clipped = VK_TRUE;
-
-		CreateInfo.oldSwapchain = VK_NULL_HANDLE;
-
-		if (vkCreateSwapchainKHR(Device.GetDevice(), &CreateInfo, nullptr, &SwapChain) != VK_SUCCESS)
-		{
-			throw std::runtime_error("failed to create swap chain!");
-		}
-
-		// we only specified a minimum number of images in the swap chain, so the implementation is
-		// allowed to create a swap chain with more. That's why we'll first query the final number of
-		// images with vkGetSwapchainImagesKHR, then resize the container and finally call it again to
-		// retrieve the handles.
-		vkGetSwapchainImagesKHR(Device.GetDevice(), SwapChain, &ImageCount, nullptr);
-		SwapChainImages.resize(ImageCount);
-		vkGetSwapchainImagesKHR(Device.GetDevice(), SwapChain, &ImageCount, SwapChainImages.data());
+		SwapChain = Device.GetDevice().createSwapchainKHR(createInfo);
+		SwapChainImages = SwapChain.getImages();
 
 		SwapChainImageFormat = SurfaceFormat.format;
 		SwapChainExtent = Extent;
@@ -248,211 +127,186 @@ namespace BloodMoon
 
 	void BMSwapChain::CreateImageViews()
 	{
-		SwapChainImageViews.resize(SwapChainImages.size());
+		SwapChainImageViews.reserve(SwapChainImages.size());
 		for (size_t i = 0; i < SwapChainImages.size(); i++)
 		{
-			VkImageViewCreateInfo ViewInfo{};
-			ViewInfo.sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO;
-			ViewInfo.image = SwapChainImages[i];
-			ViewInfo.viewType = VK_IMAGE_VIEW_TYPE_2D;
-			ViewInfo.format = SwapChainImageFormat;
-			ViewInfo.subresourceRange.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
-			ViewInfo.subresourceRange.baseMipLevel = 0;
-			ViewInfo.subresourceRange.levelCount = 1;
-			ViewInfo.subresourceRange.baseArrayLayer = 0;
-			ViewInfo.subresourceRange.layerCount = 1;
+			vk::ImageViewCreateInfo viewInfo{
+				.image = SwapChainImages[i],
+				.viewType = vk::ImageViewType::e2D,
+				.format = SwapChainImageFormat,
+				.subresourceRange = vk::ImageSubresourceRange{
+					.aspectMask = vk::ImageAspectFlagBits::eColor,
+					.baseMipLevel = 0,
+					.levelCount = 1,
+					.baseArrayLayer = 0,
+					.layerCount = 1,
+				},
+			};
 
-			if (vkCreateImageView(Device.GetDevice(), &ViewInfo, nullptr, &SwapChainImageViews[i]) !=
-				VK_SUCCESS)
-			{
-				throw std::runtime_error("failed to create texture image view!");
-			}
+			SwapChainImageViews.emplace_back(Device.GetDevice().createImageView(viewInfo));
 		}
 	}
 
 	void BMSwapChain::CreateRenderPass()
 	{
-		VkAttachmentDescription DepthAttachment{};
-		DepthAttachment.format = FindDepthFormat();
-		DepthAttachment.samples = VK_SAMPLE_COUNT_1_BIT;
-		DepthAttachment.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
-		DepthAttachment.storeOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
-		DepthAttachment.stencilLoadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE;
-		DepthAttachment.stencilStoreOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
-		DepthAttachment.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
-		DepthAttachment.finalLayout = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
+		vk::AttachmentDescription depthAttachment{
+			.format = FindDepthFormat(),
+			.samples = vk::SampleCountFlagBits::e1,
+			.loadOp = vk::AttachmentLoadOp::eClear,
+			.storeOp = vk::AttachmentStoreOp::eDontCare,
+			.stencilLoadOp = vk::AttachmentLoadOp::eDontCare,
+			.stencilStoreOp = vk::AttachmentStoreOp::eDontCare,
+			.initialLayout = vk::ImageLayout::eUndefined,
+			.finalLayout = vk::ImageLayout::eDepthStencilAttachmentOptimal,
+		};
 
-		VkAttachmentReference DepthAttachmentRef{};
-		DepthAttachmentRef.attachment = 1;
-		DepthAttachmentRef.layout = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
+		vk::AttachmentReference depthAttachmentRef{
+			.attachment = 1,
+			.layout = vk::ImageLayout::eDepthStencilAttachmentOptimal,
+		};
 
-		VkAttachmentDescription ColorAttachment = {};
-		ColorAttachment.format = GetSwapChainImageFormat();
-		ColorAttachment.samples = VK_SAMPLE_COUNT_1_BIT;
-		ColorAttachment.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
-		ColorAttachment.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
-		ColorAttachment.stencilStoreOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
-		ColorAttachment.stencilLoadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE;
-		ColorAttachment.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
-		ColorAttachment.finalLayout = VK_IMAGE_LAYOUT_PRESENT_SRC_KHR;
+		vk::AttachmentDescription colorAttachment{
+			.format = SwapChainImageFormat,
+			.samples = vk::SampleCountFlagBits::e1,
+			.loadOp = vk::AttachmentLoadOp::eClear,
+			.storeOp = vk::AttachmentStoreOp::eStore,
+			.stencilLoadOp = vk::AttachmentLoadOp::eDontCare,
+			.stencilStoreOp = vk::AttachmentStoreOp::eDontCare,
+			.initialLayout = vk::ImageLayout::eUndefined,
+			.finalLayout = vk::ImageLayout::ePresentSrcKHR,
+		};
 
-		VkAttachmentReference ColorAttachmentRef = {};
-		ColorAttachmentRef.attachment = 0;
-		ColorAttachmentRef.layout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
+		vk::AttachmentReference colorAttachmentRef{
+			.attachment = 0,
+			.layout = vk::ImageLayout::eColorAttachmentOptimal,
+		};
 
-		VkSubpassDescription Subpass = {};
-		Subpass.pipelineBindPoint = VK_PIPELINE_BIND_POINT_GRAPHICS;
-		Subpass.colorAttachmentCount = 1;
-		Subpass.pColorAttachments = &ColorAttachmentRef;
-		Subpass.pDepthStencilAttachment = &DepthAttachmentRef;
+		vk::SubpassDescription subpass{
+			.pipelineBindPoint = vk::PipelineBindPoint::eGraphics,
+			.colorAttachmentCount = 1,
+			.pColorAttachments = &colorAttachmentRef,
+			.pDepthStencilAttachment = &depthAttachmentRef,
+		};
 
-		VkSubpassDependency Dependency = {};
-		Dependency.srcSubpass = VK_SUBPASS_EXTERNAL;
-		Dependency.srcAccessMask = 0;
-		Dependency.srcStageMask =
-			VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT | VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT;
-		Dependency.dstSubpass = 0;
-		Dependency.dstStageMask =
-			VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT | VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT;
-		Dependency.dstAccessMask =
-			VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT | VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT;
+		vk::SubpassDependency dependency{
+			.srcSubpass = VK_SUBPASS_EXTERNAL,
+			.dstSubpass = 0,
+			.srcStageMask = vk::PipelineStageFlagBits::eColorAttachmentOutput | vk::PipelineStageFlagBits::eEarlyFragmentTests,
+			.dstStageMask = vk::PipelineStageFlagBits::eColorAttachmentOutput | vk::PipelineStageFlagBits::eEarlyFragmentTests,
+			.dstAccessMask = vk::AccessFlagBits::eColorAttachmentWrite | vk::AccessFlagBits::eDepthStencilAttachmentWrite,
+		};
 
-		std::array<VkAttachmentDescription, 2> Attachments = {ColorAttachment, DepthAttachment};
-		VkRenderPassCreateInfo RenderPassInfo = {};
-		RenderPassInfo.sType = VK_STRUCTURE_TYPE_RENDER_PASS_CREATE_INFO;
-		RenderPassInfo.attachmentCount = static_cast<uint32_t>(Attachments.size());
-		RenderPassInfo.pAttachments = Attachments.data();
-		RenderPassInfo.subpassCount = 1;
-		RenderPassInfo.pSubpasses = &Subpass;
-		RenderPassInfo.dependencyCount = 1;
-		RenderPassInfo.pDependencies = &Dependency;
+		std::array<vk::AttachmentDescription, 2> attachments = {colorAttachment, depthAttachment};
+		vk::RenderPassCreateInfo renderPassInfo{
+			.attachmentCount = static_cast<uint32_t>(attachments.size()),
+			.pAttachments = attachments.data(),
+			.subpassCount = 1,
+			.pSubpasses = &subpass,
+			.dependencyCount = 1,
+			.pDependencies = &dependency,
+		};
 
-		if (vkCreateRenderPass(Device.GetDevice(), &RenderPassInfo, nullptr, &RenderPass) != VK_SUCCESS)
-		{
-			throw std::runtime_error("failed to create render pass!");
-		}
+		RenderPass = Device.GetDevice().createRenderPass(renderPassInfo);
 	}
 
 	void BMSwapChain::CreateFramebuffers()
 	{
-		SwapChainFramebuffers.resize(ImageCount());
+		SwapChainFramebuffers.reserve(ImageCount());
 		for (size_t i = 0; i < ImageCount(); i++)
 		{
-			std::array<VkImageView, 2> Attachments = {SwapChainImageViews[i], DepthImageViews[i]};
+			std::array<vk::ImageView, 2> attachments = {*SwapChainImageViews[i], *DepthImageViews[i]};
 
-			VkExtent2D Extent = GetSwapChainExtent();
-			VkFramebufferCreateInfo FramebufferInfo = {};
-			FramebufferInfo.sType = VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO;
-			FramebufferInfo.renderPass = RenderPass;
-			FramebufferInfo.attachmentCount = static_cast<uint32_t>(Attachments.size());
-			FramebufferInfo.pAttachments = Attachments.data();
-			FramebufferInfo.width = Extent.width;
-			FramebufferInfo.height = Extent.height;
-			FramebufferInfo.layers = 1;
+			vk::FramebufferCreateInfo framebufferInfo{
+				.renderPass = *RenderPass,
+				.attachmentCount = static_cast<uint32_t>(attachments.size()),
+				.pAttachments = attachments.data(),
+				.width = SwapChainExtent.width,
+				.height = SwapChainExtent.height,
+				.layers = 1,
+			};
 
-			if (vkCreateFramebuffer(
-					Device.GetDevice(),
-					&FramebufferInfo,
-					nullptr,
-					&SwapChainFramebuffers[i]) != VK_SUCCESS)
-			{
-				throw std::runtime_error("failed to create framebuffer!");
-			}
+			SwapChainFramebuffers.emplace_back(Device.GetDevice().createFramebuffer(framebufferInfo));
 		}
 	}
 
 	void BMSwapChain::CreateDepthResources()
 	{
-		VkFormat DepthFormat = FindDepthFormat();
-		VkExtent2D Extent = GetSwapChainExtent();
+		vk::Format DepthFormat = FindDepthFormat();
+		vk::Extent2D Extent = SwapChainExtent;
 
-		DepthImages.resize(ImageCount());
-		DepthImageMemorys.resize(ImageCount());
-		DepthImageViews.resize(ImageCount());
+		DepthImages.reserve(ImageCount());
+		DepthImageMemorys.reserve(ImageCount());
+		DepthImageViews.reserve(ImageCount());
 
-		for (size_t i = 0; i < DepthImages.size(); i++)
+		for (size_t i = 0; i < ImageCount(); i++)
 		{
-			VkImageCreateInfo ImageInfo{};
-			ImageInfo.sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO;
-			ImageInfo.imageType = VK_IMAGE_TYPE_2D;
-			ImageInfo.extent.width = Extent.width;
-			ImageInfo.extent.height = Extent.height;
-			ImageInfo.extent.depth = 1;
-			ImageInfo.mipLevels = 1;
-			ImageInfo.arrayLayers = 1;
-			ImageInfo.format = DepthFormat;
-			ImageInfo.tiling = VK_IMAGE_TILING_OPTIMAL;
-			ImageInfo.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
-			ImageInfo.usage = VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT;
-			ImageInfo.samples = VK_SAMPLE_COUNT_1_BIT;
-			ImageInfo.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
-			ImageInfo.flags = 0;
+			vk::ImageCreateInfo imageInfo{
+				.imageType = vk::ImageType::e2D,
+				.format = DepthFormat,
+				.extent = vk::Extent3D{Extent.width, Extent.height, 1},
+				.mipLevels = 1,
+				.arrayLayers = 1,
+				.samples = vk::SampleCountFlagBits::e1,
+				.tiling = vk::ImageTiling::eOptimal,
+				.usage = vk::ImageUsageFlagBits::eDepthStencilAttachment,
+				.sharingMode = vk::SharingMode::eExclusive,
+				.initialLayout = vk::ImageLayout::eUndefined,
+			};
 
-			Device.CreateImageWithInfo(
-				ImageInfo,
-				VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT,
-				DepthImages[i],
-				DepthImageMemorys[i]);
+			vk::raii::Image depthImage = nullptr;
+			vk::raii::DeviceMemory depthImageMemory = nullptr;
+			Device.CreateImageWithInfo(imageInfo, vk::MemoryPropertyFlagBits::eDeviceLocal, depthImage, depthImageMemory);
+			DepthImages.push_back(std::move(depthImage));
+			DepthImageMemorys.push_back(std::move(depthImageMemory));
 
-			VkImageViewCreateInfo ViewInfo{};
-			ViewInfo.sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO;
-			ViewInfo.image = DepthImages[i];
-			ViewInfo.viewType = VK_IMAGE_VIEW_TYPE_2D;
-			ViewInfo.format = DepthFormat;
-			ViewInfo.subresourceRange.aspectMask = VK_IMAGE_ASPECT_DEPTH_BIT;
-			ViewInfo.subresourceRange.baseMipLevel = 0;
-			ViewInfo.subresourceRange.levelCount = 1;
-			ViewInfo.subresourceRange.baseArrayLayer = 0;
-			ViewInfo.subresourceRange.layerCount = 1;
+			vk::ImageViewCreateInfo viewInfo{
+				.image = *DepthImages[i],
+				.viewType = vk::ImageViewType::e2D,
+				.format = DepthFormat,
+				.subresourceRange = vk::ImageSubresourceRange{
+					.aspectMask = vk::ImageAspectFlagBits::eDepth,
+					.baseMipLevel = 0,
+					.levelCount = 1,
+					.baseArrayLayer = 0,
+					.layerCount = 1,
+				},
+			};
 
-			if (vkCreateImageView(Device.GetDevice(), &ViewInfo, nullptr, &DepthImageViews[i]) != VK_SUCCESS)
-			{
-				throw std::runtime_error("failed to create texture image view!");
-			}
+			DepthImageViews.emplace_back(Device.GetDevice().createImageView(viewInfo));
 		}
 	}
 
 	void BMSwapChain::CreateSyncObjects()
 	{
-		ImageAvailableSemaphores.resize(MaxFramesInFlight);
-		RenderFinishedSemaphores.resize(ImageCount());
-		InFlightFences.resize(MaxFramesInFlight);
-		ImagesInFlight.resize(ImageCount(), VK_NULL_HANDLE);
+		ImageAvailableSemaphores.reserve(MaxFramesInFlight);
+		RenderFinishedSemaphores.reserve(ImageCount());
+		InFlightFences.reserve(MaxFramesInFlight);
+		ImagesInFlight.resize(ImageCount(), nullptr);
 
-		VkSemaphoreCreateInfo SemaphoreInfo = {};
-		SemaphoreInfo.sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO;
-
-		VkFenceCreateInfo FenceInfo = {};
-		FenceInfo.sType = VK_STRUCTURE_TYPE_FENCE_CREATE_INFO;
-		FenceInfo.flags = VK_FENCE_CREATE_SIGNALED_BIT;
+		vk::SemaphoreCreateInfo semaphoreInfo{};
+		vk::FenceCreateInfo fenceInfo{
+			.flags = vk::FenceCreateFlagBits::eSignaled,
+		};
 
 		for (size_t i = 0; i < MaxFramesInFlight; i++)
 		{
-			if (vkCreateSemaphore(Device.GetDevice(), &SemaphoreInfo, nullptr, &ImageAvailableSemaphores[i]) !=
-					VK_SUCCESS ||
-				vkCreateFence(Device.GetDevice(), &FenceInfo, nullptr, &InFlightFences[i]) != VK_SUCCESS)
-			{
-				throw std::runtime_error("failed to create synchronization objects for a frame!");
-			}
+			ImageAvailableSemaphores.emplace_back(Device.GetDevice().createSemaphore(semaphoreInfo));
+			InFlightFences.emplace_back(Device.GetDevice().createFence(fenceInfo));
 		}
 
 		for (size_t i = 0; i < ImageCount(); i++)
 		{
-			if (vkCreateSemaphore(Device.GetDevice(), &SemaphoreInfo, nullptr, &RenderFinishedSemaphores[i]) !=
-				VK_SUCCESS)
-			{
-				throw std::runtime_error("failed to create render finished semaphore!");
-			}
+			RenderFinishedSemaphores.emplace_back(Device.GetDevice().createSemaphore(semaphoreInfo));
 		}
 	}
 
-	VkSurfaceFormatKHR BMSwapChain::ChooseSwapSurfaceFormat(
-		const std::vector<VkSurfaceFormatKHR>& AvailableFormats)
+	vk::SurfaceFormatKHR BMSwapChain::ChooseSwapSurfaceFormat(
+		const std::vector<vk::SurfaceFormatKHR>& AvailableFormats)
 	{
 		for (const auto& AvailableFormat : AvailableFormats)
 		{
-			if (AvailableFormat.format == VK_FORMAT_B8G8R8A8_UNORM &&
-				AvailableFormat.colorSpace == VK_COLOR_SPACE_SRGB_NONLINEAR_KHR)
+			if (AvailableFormat.format == vk::Format::eB8G8R8A8Unorm &&
+				AvailableFormat.colorSpace == vk::ColorSpaceKHR::eSrgbNonlinear)
 			{
 				return AvailableFormat;
 			}
@@ -461,12 +315,12 @@ namespace BloodMoon
 		return AvailableFormats[0];
 	}
 
-	VkPresentModeKHR BMSwapChain::ChooseSwapPresentMode(
-		const std::vector<VkPresentModeKHR>& AvailablePresentModes)
+	vk::PresentModeKHR BMSwapChain::ChooseSwapPresentMode(
+		const std::vector<vk::PresentModeKHR>& AvailablePresentModes)
 	{
 		for (const auto& AvailablePresentMode : AvailablePresentModes)
 		{
-			if (AvailablePresentMode == VK_PRESENT_MODE_MAILBOX_KHR)
+			if (AvailablePresentMode == vk::PresentModeKHR::eMailbox)
 			{
 				if (BMDevice::EnableValidationLayers) {
 					std::cout << "Present mode: Mailbox" << std::endl;
@@ -475,20 +329,13 @@ namespace BloodMoon
 			}
 		}
 
-		// for (const auto &availablePresentMode : availablePresentModes) {
-		//   if (availablePresentMode == VK_PRESENT_MODE_IMMEDIATE_KHR) {
-		//     std::cout << "Present mode: Immediate" << std::endl;
-		//     return availablePresentMode;
-		//   }
-		// }
-
 		if (BMDevice::EnableValidationLayers) {
 			std::cout << "Present mode: V-Sync" << std::endl;
 		}
-		return VK_PRESENT_MODE_FIFO_KHR;
+		return vk::PresentModeKHR::eFifo;
 	}
 
-	VkExtent2D BMSwapChain::ChooseSwapExtent(const VkSurfaceCapabilitiesKHR& Capabilities)
+	vk::Extent2D BMSwapChain::ChooseSwapExtent(const vk::SurfaceCapabilitiesKHR& Capabilities)
 	{
 		if (Capabilities.currentExtent.width != std::numeric_limits<uint32_t>::max())
 		{
@@ -496,7 +343,8 @@ namespace BloodMoon
 		}
 		else
 		{
-			VkExtent2D ActualExtent = WindowExtent;
+			vk::Extent2D ActualExtent;
+		ActualExtent = WindowExtent;
 			ActualExtent.width = std::max(
 				Capabilities.minImageExtent.width,
 				std::min(Capabilities.maxImageExtent.width, ActualExtent.width));
@@ -508,11 +356,11 @@ namespace BloodMoon
 		}
 	}
 
-	VkFormat BMSwapChain::FindDepthFormat() const
+	vk::Format BMSwapChain::FindDepthFormat() const
 	{
 		return Device.FindSupportedFormat(
-			{VK_FORMAT_D32_SFLOAT, VK_FORMAT_D32_SFLOAT_S8_UINT, VK_FORMAT_D24_UNORM_S8_UINT},
-			VK_IMAGE_TILING_OPTIMAL,
-			VK_FORMAT_FEATURE_DEPTH_STENCIL_ATTACHMENT_BIT);
+			{vk::Format::eD32Sfloat, vk::Format::eD32SfloatS8Uint, vk::Format::eD24UnormS8Uint},
+			vk::ImageTiling::eOptimal,
+			vk::FormatFeatureFlagBits::eDepthStencilAttachment);
 	}
 }

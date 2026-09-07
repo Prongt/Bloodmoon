@@ -15,7 +15,7 @@ namespace BloodMoon
         static constexpr uint32_t HEIGHT = 720;
 
         BMGame();
-        ~BMGame();
+        ~BMGame() = default;
 
         BMGame(const BMGame &) = delete;
         BMGame &operator=(const BMGame &) = delete;
@@ -34,9 +34,9 @@ namespace BloodMoon
         BMWindow Window{WIDTH, HEIGHT, "BloodMoon"};
         BMDevice Device{Window};
         BMSwapChain SwapChain{Device, Window.GetExtent()};
+        vk::raii::PipelineLayout PipelineLayout = nullptr;
         std::unique_ptr<BMPipeline> Pipeline;
-        VkPipelineLayout PipelineLayout = VK_NULL_HANDLE;
-        std::vector<VkCommandBuffer> CommandBuffers;
+        std::vector<vk::raii::CommandBuffer> CommandBuffers;
         std::unique_ptr<BMModel> Model;
     };
 }

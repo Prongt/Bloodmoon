@@ -6,18 +6,18 @@
 
 namespace BloodMoon
 {
-	std::vector<VkVertexInputBindingDescription> BMModel::Vertex::GetBindingDescriptions()
+	std::vector<vk::VertexInputBindingDescription> BMModel::Vertex::GetBindingDescriptions()
 	{
-		return {VkVertexInputBindingDescription{.binding = 0, 
+		return {vk::VertexInputBindingDescription{.binding = 0, 
 			.stride = sizeof(Vertex), 
-			.inputRate = VK_VERTEX_INPUT_RATE_VERTEX}};
+			.inputRate = vk::VertexInputRate::eVertex}};
 	}
 	
-	std::vector<VkVertexInputAttributeDescription> BMModel::Vertex::GetAttributeDescriptions()
+	std::vector<vk::VertexInputAttributeDescription> BMModel::Vertex::GetAttributeDescriptions()
 	{
-		return {VkVertexInputAttributeDescription{.location = 0, 
+		return {vk::VertexInputAttributeDescription{.location = 0, 
 			.binding = 0, 
-			.format = VK_FORMAT_R32G32_SFLOAT, 
+			.format = vk::Format::eR32G32Sfloat, 
 			.offset = 0}};
 	}
 	
@@ -27,15 +27,9 @@ namespace BloodMoon
 		CreateVertexBuffers(Vertices);
 	}
 	
-	BMModel::~BMModel()
-	{
-		vkDestroyBuffer(Device.GetDevice(), VertexBuffer, nullptr);
-		vkFreeMemory(Device.GetDevice(), VertexBufferMemory, nullptr);
-	}
-	
 	void BMModel::Bind(const VkCommandBuffer CommandBuffer)
 	{
-		const VkBuffer Buffers[] = {VertexBuffer};
+		const VkBuffer Buffers[] = {*VertexBuffer};
 		constexpr VkDeviceSize Offsets[] = {0};
 		vkCmdBindVertexBuffers(CommandBuffer, 0, 1, Buffers, Offsets);
 	}
@@ -49,25 +43,15 @@ namespace BloodMoon
 	{
 		VertexCount = static_cast<uint32_t>(Vertices.size());
 		assert(VertexCount >= 3 && "Vertex count must be at least 3");
-		const VkDeviceSize BufferSize = sizeof(Vertices[0]) * VertexCount;
+		const VkDeviceSize BufferSize = sizeof(Vertex) * VertexCount;
 		Device.CreateBuffer(BufferSize,
-			VK_BUFFER_USAGE_VERTEX_BUFFER_BIT,
-			VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT,
+			vk::BufferUsageFlagBits::eVertexBuffer,
+			vk::MemoryPropertyFlagBits::eHostVisible | vk::MemoryPropertyFlagBits::eHostCoherent,
 			VertexBuffer,
 			VertexBufferMemory);
 
-		void* Data = nullptr;
-		VkResult MapResult = vkMapMemory(Device.GetDevice(), VertexBufferMemory, 0, BufferSize, 0, &Data);
-		if (MapResult != VK_SUCCESS)
-		{
-			vkDestroyBuffer(Device.GetDevice(), VertexBuffer, nullptr);
-			VertexBuffer = VK_NULL_HANDLE;
-			vkFreeMemory(Device.GetDevice(), VertexBufferMemory, nullptr);
-			VertexBufferMemory = VK_NULL_HANDLE;
-			throw std::runtime_error("failed to map vertex buffer memory!");
-		}
-
+		void* Data = VertexBufferMemory.mapMemory(0, BufferSize);
 		memcpy(Data, Vertices.data(), static_cast<size_t>(BufferSize));
-		vkUnmapMemory(Device.GetDevice(), VertexBufferMemory);
+		VertexBufferMemory.unmapMemory();
 	}
 }

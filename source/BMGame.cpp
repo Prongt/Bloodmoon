@@ -13,85 +13,60 @@ namespace BloodMoon
         CreatePipeline();
         CreateCommandBuffers();
     }
-    BMGame::~BMGame()
-    {
-        vkDestroyPipelineLayout(Device.GetDevice(), PipelineLayout, nullptr);
-    }
 
     void BMGame::CreatePipelineLayout()
     {
-        VkPipelineLayoutCreateInfo PipelineLayoutInfo {};
-        PipelineLayoutInfo.sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO;
-        PipelineLayoutInfo.setLayoutCount = 0;
-        PipelineLayoutInfo.pSetLayouts = nullptr;
-        PipelineLayoutInfo.pushConstantRangeCount = 0;
-        PipelineLayoutInfo.pPushConstantRanges = nullptr;
-
-        if (vkCreatePipelineLayout(Device.GetDevice(), &PipelineLayoutInfo, nullptr, &PipelineLayout) != VK_SUCCESS)
-        {
-            throw std::runtime_error("failed to create pipeline layout!");
-        }
+        vk::PipelineLayoutCreateInfo pipelineLayoutInfo{};
+        PipelineLayout = Device.GetDevice().createPipelineLayout(pipelineLayoutInfo);
     }
 
     void BMGame::CreatePipeline()
     {
         PipelineConfigInfo PipelineConfig = BMPipeline::DefaultPipelineConfigInfo(SwapChain.Width(), SwapChain.Height());
         PipelineConfig.RenderPass = SwapChain.GetRenderPass();
-        PipelineConfig.PipelineLayout = PipelineLayout;
+        PipelineConfig.PipelineLayout = *PipelineLayout;
         Pipeline = std::make_unique<BMPipeline>(Device, PipelineConfig, "shaders/SimpleShader.vert.spv", "shaders/SimpleShader.frag.spv");
     }
 
     void BMGame::CreateCommandBuffers()
     {
-        CommandBuffers.resize(SwapChain.ImageCount());
+        vk::CommandBufferAllocateInfo allocateInfo{
+            .commandPool = *Device.GetCommandPool(),
+            .level = vk::CommandBufferLevel::ePrimary,
+            .commandBufferCount = static_cast<uint32_t>(SwapChain.ImageCount()),
+        };
+
+        CommandBuffers = Device.GetDevice().allocateCommandBuffers(allocateInfo);
         
-        VkCommandBufferAllocateInfo AllocateInfo {};
-        AllocateInfo.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO;
-        AllocateInfo.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY;
-        AllocateInfo.commandPool = Device.GetCommandPool();
-        AllocateInfo.commandBufferCount = static_cast<uint32_t>(CommandBuffers.size());
-        
-        if (vkAllocateCommandBuffers(Device.GetDevice(), &AllocateInfo, CommandBuffers.data()) != VK_SUCCESS)
+        for (uint32_t I = 0; I < CommandBuffers.size(); ++I)
         {
-            throw std::runtime_error("failed to allocate command buffers!");
-        }
-        
-        
-        for (uint32_t I = 0; I < CommandBuffers.size(); ++I )
-        {
-            VkCommandBufferBeginInfo BeginInfo {};
-            BeginInfo.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;
+            vk::CommandBufferBeginInfo beginInfo{};
             
-            if (vkBeginCommandBuffer(CommandBuffers[I], &BeginInfo) != VK_SUCCESS)
-            {
-                throw std::runtime_error("failed to begin command buffer!");
-            }
+            CommandBuffers[I].begin(beginInfo);
             
-            VkRenderPassBeginInfo RenderPassInfo {};
-            RenderPassInfo.sType = VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO;
-            RenderPassInfo.renderPass = SwapChain.GetRenderPass();
-            RenderPassInfo.framebuffer = SwapChain.GetFrameBuffer(I);
-            RenderPassInfo.renderArea.offset = { .x = 0, .y = 0 };
-            RenderPassInfo.renderArea.extent = SwapChain.GetSwapChainExtent();
+            vk::RenderPassBeginInfo renderPassInfo{
+                .renderPass = SwapChain.GetRenderPass(),
+                .framebuffer = SwapChain.GetFrameBuffer(I),
+                .renderArea = vk::Rect2D{
+                    .offset = vk::Offset2D{0, 0},
+                    .extent = SwapChain.GetSwapChainExtent(),
+                },
+            };
             
-            std::array<VkClearValue, 2> ClearValues {};
-            ClearValues[0].color = {{ 0.1f, 0.1f, 0.1f, 1.0f }};
-            ClearValues[1].depthStencil = { .depth = 1.0f, .stencil = 0 };
-            RenderPassInfo.clearValueCount = static_cast<uint32_t>(ClearValues.size());
-            RenderPassInfo.pClearValues = ClearValues.data();
+            std::array<vk::ClearValue, 2> clearValues{};
+            clearValues[0].color = vk::ClearColorValue{0.1f, 0.1f, 0.1f, 1.0f};
+            clearValues[1].depthStencil = vk::ClearDepthStencilValue{.depth = 1.0f, .stencil = 0};
+            renderPassInfo.clearValueCount = static_cast<uint32_t>(clearValues.size());
+            renderPassInfo.pClearValues = clearValues.data();
             
-            vkCmdBeginRenderPass(CommandBuffers[I], &RenderPassInfo, VK_SUBPASS_CONTENTS_INLINE);
+            CommandBuffers[I].beginRenderPass(renderPassInfo, vk::SubpassContents::eInline);
             
-            Pipeline->Bind(CommandBuffers[I]);
-            Model->Bind(CommandBuffers[I]);
-            Model->Draw(CommandBuffers[I]);
+            Pipeline->Bind(*CommandBuffers[I]);
+            Model->Bind(*CommandBuffers[I]);
+            Model->Draw(*CommandBuffers[I]);
             
-            vkCmdEndRenderPass(CommandBuffers[I]);
-            if (vkEndCommandBuffer(CommandBuffers[I]) != VK_SUCCESS)
-            {
-                throw std::runtime_error("failed to end command buffer!");
-            }
-            
+            CommandBuffers[I].endRenderPass();
+            CommandBuffers[I].end();
         }
     }
     
@@ -105,7 +80,7 @@ namespace BloodMoon
             throw std::runtime_error("failed to acquire swap chain image!");
         }
         
-        Result = SwapChain.SubmitCommandBuffers(&CommandBuffers[ImageIndex], &ImageIndex);
+        Result = SwapChain.SubmitCommandBuffers(&*CommandBuffers[ImageIndex], &ImageIndex);
         // VK_ERROR_OUT_OF_DATE_KHR from present is a normal condition indicating the
         // swapchain needs recreation. The window is currently non-resizable so this is
         // unlikely, but when swapchain recreation is added this should trigger recreation
@@ -128,11 +103,11 @@ namespace BloodMoon
         }
         catch (...)
         {
-            vkDeviceWaitIdle(Device.GetDevice());
+            Device.GetDevice().waitIdle();
             throw;
         }
         
-        vkDeviceWaitIdle(Device.GetDevice());
+        Device.GetDevice().waitIdle();
     }
     
     void BMGame::LoadModels()

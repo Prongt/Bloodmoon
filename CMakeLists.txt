@@ -57,6 +57,8 @@ target_compile_options(bloodmoon PRIVATE
     -Werror
 )
 
+target_compile_definitions(bloodmoon PRIVATE VULKAN_HPP_NO_STRUCT_CONSTRUCTORS)
+
 # macOS-specific: suppress unused command line argument warning
 if(APPLE)
     target_compile_options(bloodmoon PRIVATE -Wno-unused-command-line-argument)

@@ -8,16 +8,16 @@ namespace BloodMoon
 {
 	struct PipelineConfigInfo
 	{
-		VkViewport Viewport;
-		VkRect2D Scissor;
-		VkPipelineInputAssemblyStateCreateInfo InputAssemblyInfo;
-		VkPipelineRasterizationStateCreateInfo RasterizationInfo;
-		VkPipelineMultisampleStateCreateInfo MultisampleInfo;
-		VkPipelineColorBlendAttachmentState ColorBlendAttachment;
-		VkPipelineColorBlendStateCreateInfo ColorBlendInfo;
-		VkPipelineDepthStencilStateCreateInfo DepthStencilInfo;
-		VkPipelineLayout PipelineLayout = nullptr;
-		VkRenderPass RenderPass = nullptr;
+		vk::Viewport Viewport;
+		vk::Rect2D Scissor;
+		vk::PipelineInputAssemblyStateCreateInfo InputAssemblyInfo;
+		vk::PipelineRasterizationStateCreateInfo RasterizationInfo;
+		vk::PipelineMultisampleStateCreateInfo MultisampleInfo;
+		vk::PipelineColorBlendAttachmentState ColorBlendAttachment;
+		vk::PipelineColorBlendStateCreateInfo ColorBlendInfo;
+		vk::PipelineDepthStencilStateCreateInfo DepthStencilInfo;
+		vk::PipelineLayout PipelineLayout = nullptr;
+		vk::RenderPass RenderPass = nullptr;
 		uint32_t Subpass = 0;
 	};
 	
@@ -25,7 +25,7 @@ namespace BloodMoon
 	{
 	public:
 		BMPipeline(BMDevice& Device, const PipelineConfigInfo& ConfigInfo, const std::string& VertexShaderPath, const std::string& FragmentShaderPath);
-		~BMPipeline();
+		~BMPipeline() = default;
 		
 		BMPipeline(const BMPipeline&) = delete;
 		void operator=(const BMPipeline&) = delete;
@@ -39,11 +39,9 @@ namespace BloodMoon
 		static std::vector<char> ReadFile(const std::string& Filepath);
 		void CreateGraphicsPipeline(const PipelineConfigInfo& ConfigInfo, const std::string& VertexShaderPath, const std::string& FragmentShaderPath);
 		
-		void CreateShaderModule(const std::vector<char>& ShaderCode, VkShaderModule& ShaderModule);
+		vk::raii::ShaderModule CreateShaderModule(const std::vector<char>& ShaderCode);
 		
 		BMDevice& Device;
-		VkPipeline GraphicsPipeline = VK_NULL_HANDLE;
-		VkShaderModule VertexShaderModule = VK_NULL_HANDLE;
-		VkShaderModule FragmentShaderModule = VK_NULL_HANDLE;
+		vk::raii::Pipeline GraphicsPipeline = nullptr;
 	};
 }
