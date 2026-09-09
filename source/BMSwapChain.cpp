@@ -24,13 +24,13 @@ namespace BloodMoon
 	{
 		(void)Device.GetDevice().waitForFences(*InFlightFences[CurrentFrame], VK_TRUE, std::numeric_limits<uint64_t>::max());
 
-		auto [result, index] = SwapChain.acquireNextImage(
+		const auto [Result, Index] = SwapChain.acquireNextImage(
 			std::numeric_limits<uint64_t>::max(),
 			*ImageAvailableSemaphores[CurrentFrame],
 			nullptr);
 
-		*ImageIndex = index;
-		return static_cast<VkResult>(result);
+		*ImageIndex = Index;
+		return static_cast<VkResult>(Result);
 	}
 
 	VkResult BMSwapChain::SubmitCommandBuffers(
@@ -42,11 +42,11 @@ namespace BloodMoon
 		}
 		ImagesInFlight[*ImageIndex] = *InFlightFences[CurrentFrame];
 
-		vk::PipelineStageFlags waitStages = vk::PipelineStageFlagBits::eColorAttachmentOutput;
-		vk::SubmitInfo submitInfo{
+		const vk::PipelineStageFlags WaitStages = vk::PipelineStageFlagBits::eColorAttachmentOutput;
+		const vk::SubmitInfo SubmitInfo{
 			.waitSemaphoreCount = 1,
 			.pWaitSemaphores = &*ImageAvailableSemaphores[CurrentFrame],
-			.pWaitDstStageMask = &waitStages,
+			.pWaitDstStageMask = &WaitStages,
 			.commandBufferCount = 1,
 			.pCommandBuffers = Buffers,
 			.signalSemaphoreCount = 1,
@@ -54,9 +54,9 @@ namespace BloodMoon
 		};
 
 		Device.GetDevice().resetFences(*InFlightFences[CurrentFrame]);
-		Device.GraphicsQueue().submit(submitInfo, *InFlightFences[CurrentFrame]);
+		Device.GraphicsQueue().submit(SubmitInfo, *InFlightFences[CurrentFrame]);
 
-		vk::PresentInfoKHR presentInfo{
+		const vk::PresentInfoKHR PresentInfo{
 			.waitSemaphoreCount = 1,
 			.pWaitSemaphores = &*RenderFinishedSemaphores[*ImageIndex],
 			.swapchainCount = 1,
@@ -64,20 +64,20 @@ namespace BloodMoon
 			.pImageIndices = ImageIndex,
 		};
 
-		auto result = Device.PresentQueue().presentKHR(presentInfo);
+		const auto Result = Device.PresentQueue().presentKHR(PresentInfo);
 
 		CurrentFrame = (CurrentFrame + 1) % MaxFramesInFlight;
 
-		return static_cast<VkResult>(result);
+		return static_cast<VkResult>(Result);
 	}
 
 	void BMSwapChain::CreateSwapChain()
 	{
-		SwapChainSupportDetails SwapChainSupport = Device.GetSwapChainSupport();
+		const SwapChainSupportDetails SwapChainSupport = Device.GetSwapChainSupport();
 
-		vk::SurfaceFormatKHR SurfaceFormat = ChooseSwapSurfaceFormat(SwapChainSupport.Formats);
-		vk::PresentModeKHR PresentMode = ChooseSwapPresentMode(SwapChainSupport.PresentModes);
-		vk::Extent2D Extent = ChooseSwapExtent(SwapChainSupport.Capabilities);
+		const vk::SurfaceFormatKHR SurfaceFormat = ChooseSwapSurfaceFormat(SwapChainSupport.Formats);
+		const vk::PresentModeKHR PresentMode = ChooseSwapPresentMode(SwapChainSupport.PresentModes);
+		const vk::Extent2D Extent = ChooseSwapExtent(SwapChainSupport.Capabilities);
 
 		uint32_t ImageCount = SwapChainSupport.Capabilities.minImageCount + 1;
 		if (SwapChainSupport.Capabilities.maxImageCount > 0 &&
@@ -86,7 +86,7 @@ namespace BloodMoon
 			ImageCount = SwapChainSupport.Capabilities.maxImageCount;
 		}
 
-		vk::SwapchainCreateInfoKHR createInfo{
+		vk::SwapchainCreateInfoKHR CreateInfo{
 			.surface = *Device.Surface(),
 			.minImageCount = ImageCount,
 			.imageFormat = SurfaceFormat.format,
@@ -96,29 +96,29 @@ namespace BloodMoon
 			.imageUsage = vk::ImageUsageFlagBits::eColorAttachment,
 		};
 
-		QueueFamilyIndices Indices = Device.FindPhysicalQueueFamilies();
-		std::array<uint32_t, 2> queueFamilyIndices = {Indices.GraphicsFamily, Indices.PresentFamily};
+		const QueueFamilyIndices Indices = Device.FindPhysicalQueueFamilies();
+		const std::array<uint32_t, 2> QueueFamilyIndices = {Indices.GraphicsFamily, Indices.PresentFamily};
 
 		if (Indices.GraphicsFamily != Indices.PresentFamily)
 		{
-			createInfo.imageSharingMode = vk::SharingMode::eConcurrent;
-			createInfo.queueFamilyIndexCount = 2;
-			createInfo.pQueueFamilyIndices = queueFamilyIndices.data();
+			CreateInfo.imageSharingMode = vk::SharingMode::eConcurrent;
+			CreateInfo.queueFamilyIndexCount = 2;
+			CreateInfo.pQueueFamilyIndices = QueueFamilyIndices.data();
 		}
 		else
 		{
-			createInfo.imageSharingMode = vk::SharingMode::eExclusive;
-			createInfo.queueFamilyIndexCount = 0;
-			createInfo.pQueueFamilyIndices = nullptr;
+			CreateInfo.imageSharingMode = vk::SharingMode::eExclusive;
+			CreateInfo.queueFamilyIndexCount = 0;
+			CreateInfo.pQueueFamilyIndices = nullptr;
 		}
 
-		createInfo.preTransform = SwapChainSupport.Capabilities.currentTransform;
-		createInfo.compositeAlpha = vk::CompositeAlphaFlagBitsKHR::eOpaque;
-		createInfo.presentMode = PresentMode;
-		createInfo.clipped = VK_TRUE;
-		createInfo.oldSwapchain = nullptr;
+		CreateInfo.preTransform = SwapChainSupport.Capabilities.currentTransform;
+		CreateInfo.compositeAlpha = vk::CompositeAlphaFlagBitsKHR::eOpaque;
+		CreateInfo.presentMode = PresentMode;
+		CreateInfo.clipped = VK_TRUE;
+		CreateInfo.oldSwapchain = nullptr;
 
-		SwapChain = Device.GetDevice().createSwapchainKHR(createInfo);
+		SwapChain = Device.GetDevice().createSwapchainKHR(CreateInfo);
 		SwapChainImages = SwapChain.getImages();
 
 		SwapChainImageFormat = SurfaceFormat.format;
@@ -128,10 +128,10 @@ namespace BloodMoon
 	void BMSwapChain::CreateImageViews()
 	{
 		SwapChainImageViews.reserve(SwapChainImages.size());
-		for (size_t i = 0; i < SwapChainImages.size(); i++)
+		for (size_t I = 0; I < SwapChainImages.size(); I++)
 		{
-			vk::ImageViewCreateInfo viewInfo{
-				.image = SwapChainImages[i],
+			const vk::ImageViewCreateInfo ViewInfo{
+				.image = SwapChainImages[I],
 				.viewType = vk::ImageViewType::e2D,
 				.format = SwapChainImageFormat,
 				.subresourceRange = vk::ImageSubresourceRange{
@@ -143,13 +143,13 @@ namespace BloodMoon
 				},
 			};
 
-			SwapChainImageViews.emplace_back(Device.GetDevice().createImageView(viewInfo));
+			SwapChainImageViews.emplace_back(Device.GetDevice().createImageView(ViewInfo));
 		}
 	}
 
 	void BMSwapChain::CreateRenderPass()
 	{
-		vk::AttachmentDescription depthAttachment{
+		const vk::AttachmentDescription DepthAttachment{
 			.format = FindDepthFormat(),
 			.samples = vk::SampleCountFlagBits::e1,
 			.loadOp = vk::AttachmentLoadOp::eClear,
@@ -160,12 +160,12 @@ namespace BloodMoon
 			.finalLayout = vk::ImageLayout::eDepthStencilAttachmentOptimal,
 		};
 
-		vk::AttachmentReference depthAttachmentRef{
+		const vk::AttachmentReference DepthAttachmentRef{
 			.attachment = 1,
 			.layout = vk::ImageLayout::eDepthStencilAttachmentOptimal,
 		};
 
-		vk::AttachmentDescription colorAttachment{
+		const vk::AttachmentDescription ColorAttachment{
 			.format = SwapChainImageFormat,
 			.samples = vk::SampleCountFlagBits::e1,
 			.loadOp = vk::AttachmentLoadOp::eClear,
@@ -176,19 +176,19 @@ namespace BloodMoon
 			.finalLayout = vk::ImageLayout::ePresentSrcKHR,
 		};
 
-		vk::AttachmentReference colorAttachmentRef{
+		const vk::AttachmentReference ColorAttachmentRef{
 			.attachment = 0,
 			.layout = vk::ImageLayout::eColorAttachmentOptimal,
 		};
 
-		vk::SubpassDescription subpass{
+		const vk::SubpassDescription Subpass{
 			.pipelineBindPoint = vk::PipelineBindPoint::eGraphics,
 			.colorAttachmentCount = 1,
-			.pColorAttachments = &colorAttachmentRef,
-			.pDepthStencilAttachment = &depthAttachmentRef,
+			.pColorAttachments = &ColorAttachmentRef,
+			.pDepthStencilAttachment = &DepthAttachmentRef,
 		};
 
-		vk::SubpassDependency dependency{
+		const vk::SubpassDependency Dependency{
 			.srcSubpass = VK_SUBPASS_EXTERNAL,
 			.dstSubpass = 0,
 			.srcStageMask = vk::PipelineStageFlagBits::eColorAttachmentOutput | vk::PipelineStageFlagBits::eEarlyFragmentTests,
@@ -196,51 +196,51 @@ namespace BloodMoon
 			.dstAccessMask = vk::AccessFlagBits::eColorAttachmentWrite | vk::AccessFlagBits::eDepthStencilAttachmentWrite,
 		};
 
-		std::array<vk::AttachmentDescription, 2> attachments = {colorAttachment, depthAttachment};
-		vk::RenderPassCreateInfo renderPassInfo{
-			.attachmentCount = static_cast<uint32_t>(attachments.size()),
-			.pAttachments = attachments.data(),
+		const std::array<vk::AttachmentDescription, 2> Attachments = {ColorAttachment, DepthAttachment};
+		const vk::RenderPassCreateInfo RenderPassInfo{
+			.attachmentCount = static_cast<uint32_t>(Attachments.size()),
+			.pAttachments = Attachments.data(),
 			.subpassCount = 1,
-			.pSubpasses = &subpass,
+			.pSubpasses = &Subpass,
 			.dependencyCount = 1,
-			.pDependencies = &dependency,
+			.pDependencies = &Dependency,
 		};
 
-		RenderPass = Device.GetDevice().createRenderPass(renderPassInfo);
+		RenderPass = Device.GetDevice().createRenderPass(RenderPassInfo);
 	}
 
 	void BMSwapChain::CreateFramebuffers()
 	{
 		SwapChainFramebuffers.reserve(ImageCount());
-		for (size_t i = 0; i < ImageCount(); i++)
+		for (size_t I = 0; I < ImageCount(); I++)
 		{
-			std::array<vk::ImageView, 2> attachments = {*SwapChainImageViews[i], *DepthImageViews[i]};
+			const std::array<vk::ImageView, 2> Attachments = {*SwapChainImageViews[I], *DepthImageViews[I]};
 
-			vk::FramebufferCreateInfo framebufferInfo{
+			const vk::FramebufferCreateInfo FramebufferInfo{
 				.renderPass = *RenderPass,
-				.attachmentCount = static_cast<uint32_t>(attachments.size()),
-				.pAttachments = attachments.data(),
+				.attachmentCount = static_cast<uint32_t>(Attachments.size()),
+				.pAttachments = Attachments.data(),
 				.width = SwapChainExtent.width,
 				.height = SwapChainExtent.height,
 				.layers = 1,
 			};
 
-			SwapChainFramebuffers.emplace_back(Device.GetDevice().createFramebuffer(framebufferInfo));
+			SwapChainFramebuffers.emplace_back(Device.GetDevice().createFramebuffer(FramebufferInfo));
 		}
 	}
 
 	void BMSwapChain::CreateDepthResources()
 	{
-		vk::Format DepthFormat = FindDepthFormat();
-		vk::Extent2D Extent = SwapChainExtent;
+		const vk::Format DepthFormat = FindDepthFormat();
+		const vk::Extent2D Extent = SwapChainExtent;
 
 		DepthImages.reserve(ImageCount());
-		DepthImageMemorys.reserve(ImageCount());
+		DepthImageMemories.reserve(ImageCount());
 		DepthImageViews.reserve(ImageCount());
 
-		for (size_t i = 0; i < ImageCount(); i++)
+		for (size_t I = 0; I < ImageCount(); I++)
 		{
-			vk::ImageCreateInfo imageInfo{
+			const vk::ImageCreateInfo ImageInfo{
 				.imageType = vk::ImageType::e2D,
 				.format = DepthFormat,
 				.extent = vk::Extent3D{Extent.width, Extent.height, 1},
@@ -253,14 +253,14 @@ namespace BloodMoon
 				.initialLayout = vk::ImageLayout::eUndefined,
 			};
 
-			vk::raii::Image depthImage = nullptr;
-			vk::raii::DeviceMemory depthImageMemory = nullptr;
-			Device.CreateImageWithInfo(imageInfo, vk::MemoryPropertyFlagBits::eDeviceLocal, depthImage, depthImageMemory);
-			DepthImages.push_back(std::move(depthImage));
-			DepthImageMemorys.push_back(std::move(depthImageMemory));
+			vk::raii::Image DepthImage = nullptr;
+			vk::raii::DeviceMemory DepthImageMemory = nullptr;
+			Device.CreateImageWithInfo(ImageInfo, vk::MemoryPropertyFlagBits::eDeviceLocal, DepthImage, DepthImageMemory);
+			DepthImages.push_back(std::move(DepthImage));
+			DepthImageMemories.push_back(std::move(DepthImageMemory));
 
-			vk::ImageViewCreateInfo viewInfo{
-				.image = *DepthImages[i],
+			const vk::ImageViewCreateInfo ViewInfo{
+				.image = *DepthImages[I],
 				.viewType = vk::ImageViewType::e2D,
 				.format = DepthFormat,
 				.subresourceRange = vk::ImageSubresourceRange{
@@ -272,7 +272,7 @@ namespace BloodMoon
 				},
 			};
 
-			DepthImageViews.emplace_back(Device.GetDevice().createImageView(viewInfo));
+			DepthImageViews.emplace_back(Device.GetDevice().createImageView(ViewInfo));
 		}
 	}
 
@@ -283,20 +283,20 @@ namespace BloodMoon
 		InFlightFences.reserve(MaxFramesInFlight);
 		ImagesInFlight.resize(ImageCount(), nullptr);
 
-		vk::SemaphoreCreateInfo semaphoreInfo{};
-		vk::FenceCreateInfo fenceInfo{
+		const vk::SemaphoreCreateInfo SemaphoreInfo{};
+		const vk::FenceCreateInfo FenceInfo{
 			.flags = vk::FenceCreateFlagBits::eSignaled,
 		};
 
-		for (size_t i = 0; i < MaxFramesInFlight; i++)
+		for (size_t I = 0; I < MaxFramesInFlight; I++)
 		{
-			ImageAvailableSemaphores.emplace_back(Device.GetDevice().createSemaphore(semaphoreInfo));
-			InFlightFences.emplace_back(Device.GetDevice().createFence(fenceInfo));
+			ImageAvailableSemaphores.emplace_back(Device.GetDevice().createSemaphore(SemaphoreInfo));
+			InFlightFences.emplace_back(Device.GetDevice().createFence(FenceInfo));
 		}
 
-		for (size_t i = 0; i < ImageCount(); i++)
+		for (size_t I = 0; I < ImageCount(); I++)
 		{
-			RenderFinishedSemaphores.emplace_back(Device.GetDevice().createSemaphore(semaphoreInfo));
+			RenderFinishedSemaphores.emplace_back(Device.GetDevice().createSemaphore(SemaphoreInfo));
 		}
 	}
 
@@ -344,7 +344,7 @@ namespace BloodMoon
 		else
 		{
 			vk::Extent2D ActualExtent;
-		ActualExtent = WindowExtent;
+			ActualExtent = WindowExtent;
 			ActualExtent.width = std::max(
 				Capabilities.minImageExtent.width,
 				std::min(Capabilities.maxImageExtent.width, ActualExtent.width));

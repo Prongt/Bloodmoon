@@ -60,13 +60,13 @@ namespace BloodMoon
 		vk::raii::RenderPass RenderPass = nullptr;
 
 		std::vector<vk::raii::Image> DepthImages;
-		std::vector<vk::raii::DeviceMemory> DepthImageMemorys;
+		std::vector<vk::raii::DeviceMemory> DepthImageMemories;
 		std::vector<vk::raii::ImageView> DepthImageViews;
 		std::vector<vk::Image> SwapChainImages;
 		std::vector<vk::raii::ImageView> SwapChainImageViews;
 
 		BMDevice& Device;
-		VkExtent2D WindowExtent;
+		const VkExtent2D WindowExtent;
 
 		vk::raii::SwapchainKHR SwapChain = nullptr;
 
