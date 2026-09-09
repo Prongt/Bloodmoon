@@ -305,7 +305,7 @@ namespace BloodMoon
 	{
 		for (const auto& AvailableFormat : AvailableFormats)
 		{
-			if (AvailableFormat.format == vk::Format::eB8G8R8A8Unorm &&
+			if (AvailableFormat.format == vk::Format::eB8G8R8A8Srgb &&
 				AvailableFormat.colorSpace == vk::ColorSpaceKHR::eSrgbNonlinear)
 			{
 				return AvailableFormat;

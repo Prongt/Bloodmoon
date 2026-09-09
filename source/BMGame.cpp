@@ -113,9 +113,9 @@ namespace BloodMoon
     void BMGame::LoadModels()
     {
         std::vector<BMModel::Vertex> Vertices {
-            {{0.0f, -0.5f}},
-            {{0.5f, 0.5f}},
-            {{-0.5f, 0.5f}},
+            {{0.0f, -0.5f}, {1.0f, 0.0f, 0.0f}},
+            {{0.5f, 0.5f}, {0.0f, 1.0f, 0.0f}},
+            {{-0.5f, 0.5f}, {0.0f, 0.0f, 1.0f}},
         };
         
         Model = std::make_unique<BMModel>(Device, Vertices);
