@@ -16,9 +16,9 @@ namespace BloodMoon
 		~BMSwapChain() = default;
 
 		BMSwapChain(const BMSwapChain&) = delete;
-		void operator=(const BMSwapChain&) = delete;
+		BMSwapChain& operator=(const BMSwapChain&) = delete;
 		BMSwapChain(BMSwapChain&&) = delete;
-		void operator=(BMSwapChain&&) = delete;
+		BMSwapChain& operator=(BMSwapChain&&) = delete;
 
 		VkFramebuffer GetFrameBuffer(size_t Index) const { return *SwapChainFramebuffers[Index]; }
 		VkRenderPass GetRenderPass() const { return *RenderPass; }

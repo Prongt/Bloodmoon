@@ -28,9 +28,9 @@ namespace BloodMoon
 		~BMPipeline() = default;
 		
 		BMPipeline(const BMPipeline&) = delete;
-		void operator=(const BMPipeline&) = delete;
+		BMPipeline& operator=(const BMPipeline&) = delete;
 		BMPipeline(BMPipeline&&) = delete;
-		void operator=(BMPipeline&&) = delete;
+		BMPipeline& operator=(BMPipeline&&) = delete;
 		
 		void Bind(VkCommandBuffer CommandBuffer);
 		static PipelineConfigInfo DefaultPipelineConfigInfo(uint32_t Width, uint32_t Height);

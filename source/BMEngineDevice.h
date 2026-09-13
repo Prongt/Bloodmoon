@@ -35,9 +35,9 @@ public:
 
 	// Not copyable or movable
 	BMDevice(const BMDevice &) = delete;
-	void operator=(const BMDevice &) = delete;
+	BMDevice& operator=(const BMDevice &) = delete;
 	BMDevice(BMDevice &&) = delete;
-	BMDevice &operator=(BMDevice &&) = delete;
+	BMDevice& operator=(BMDevice &&) = delete;
 
 	vk::raii::CommandPool const &GetCommandPool() const { return CommandPool; }
 	vk::raii::Device const &GetDevice() const { return Device_; }
