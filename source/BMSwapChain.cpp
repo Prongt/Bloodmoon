@@ -12,6 +12,17 @@ namespace BloodMoon
 	BMSwapChain::BMSwapChain(BMDevice& Device, VkExtent2D WindowExtent)
 		: Device{Device}, WindowExtent{WindowExtent}
 	{
+		Init();
+	}
+	BMSwapChain::BMSwapChain(BMDevice& Device, VkExtent2D WindowExtent, std::shared_ptr<BMSwapChain> Previous)
+		:Device{Device}, WindowExtent{WindowExtent}, OldSwapChain(Previous)
+	{
+		Init();
+		OldSwapChain = nullptr;
+	}
+	
+	void BMSwapChain::Init()
+	{
 		CreateSwapChain();
 		CreateImageViews();
 		CreateRenderPass();
@@ -116,7 +127,7 @@ namespace BloodMoon
 		CreateInfo.compositeAlpha = vk::CompositeAlphaFlagBitsKHR::eOpaque;
 		CreateInfo.presentMode = PresentMode;
 		CreateInfo.clipped = VK_TRUE;
-		CreateInfo.oldSwapchain = nullptr;
+		CreateInfo.oldSwapchain = OldSwapChain == nullptr ? nullptr : std::move(OldSwapChain->SwapChain);
 
 		SwapChain = Device.GetDevice().createSwapchainKHR(CreateInfo);
 		SwapChainImages = SwapChain.getImages();
@@ -327,10 +338,6 @@ namespace BloodMoon
 				}
 				return AvailablePresentMode;
 			}
-		}
-
-		if (BMDevice::EnableValidationLayers) {
-			std::cout << "Present mode: V-Sync" << std::endl;
 		}
 		return vk::PresentModeKHR::eFifo;
 	}

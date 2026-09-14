@@ -13,6 +13,7 @@ namespace BloodMoon
 		static constexpr size_t MaxFramesInFlight = 2;
 
 		BMSwapChain(BMDevice& Device, VkExtent2D WindowExtent);
+		BMSwapChain(BMDevice& Device, VkExtent2D WindowExtent, std::shared_ptr<BMSwapChain> Previous);
 		~BMSwapChain() = default;
 
 		BMSwapChain(const BMSwapChain&) = delete;
@@ -39,6 +40,7 @@ namespace BloodMoon
 		VkResult SubmitCommandBuffers(const vk::CommandBuffer* Buffers, uint32_t* ImageIndex);
 
 	private:
+		void Init();
 		void CreateSwapChain();
 		void CreateImageViews();
 		void CreateDepthResources();
@@ -69,6 +71,7 @@ namespace BloodMoon
 		const VkExtent2D WindowExtent;
 
 		vk::raii::SwapchainKHR SwapChain = nullptr;
+		std::shared_ptr<BMSwapChain> OldSwapChain = nullptr;
 
 		std::vector<vk::raii::Semaphore> ImageAvailableSemaphores;
 		std::vector<vk::raii::Semaphore> RenderFinishedSemaphores;

@@ -28,6 +28,14 @@ namespace BloodMoon
         return glfwWindowShouldClose(Window);
     }
 
+    void BMWindow::FramebufferResizeCallback(GLFWwindow* Window, int Width, int Height)
+    {
+        BMWindow* WindowPtr = reinterpret_cast<BMWindow*>(glfwGetWindowUserPointer(Window));
+        WindowPtr->FrameBufferResized = true;
+        WindowPtr->WindowWidth = static_cast<uint32_t>(Width);
+        WindowPtr->WindowHeight = static_cast<uint32_t>(Height);
+    }
+    
    	void BMWindow::InitWindow()
    	{
         if (glfwInit() == GLFW_FALSE)
@@ -35,11 +43,14 @@ namespace BloodMoon
             throw std::runtime_error("failed to initialize GLFW!");
         }
         glfwWindowHint(GLFW_CLIENT_API, GLFW_NO_API);
-        glfwWindowHint(GLFW_RESIZABLE, GLFW_FALSE);
+        glfwWindowHint(GLFW_RESIZABLE, GLFW_TRUE);
         Window = glfwCreateWindow(static_cast<int>(WindowWidth), static_cast<int>(WindowHeight), WindowTitle.c_str(), nullptr, nullptr);
         if (Window == nullptr)
         {
             throw std::runtime_error("failed to create GLFW window!");
         }
+        glfwSetWindowUserPointer(Window, this);
+        glfwSetFramebufferSizeCallback(Window, FramebufferResizeCallback);
+        
    	}
 }

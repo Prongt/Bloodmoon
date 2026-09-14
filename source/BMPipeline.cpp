@@ -72,64 +72,52 @@ namespace BloodMoon
 			.pVertexAttributeDescriptions = AttributeDescriptions.data(),
 		};
 		
-		vk::PipelineViewportStateCreateInfo viewportInfo{
-			.viewportCount = 1,
-			.pViewports = &ConfigInfo.Viewport,
-			.scissorCount = 1,
-			.pScissors = &ConfigInfo.Scissor,
-		};
-		
-		vk::GraphicsPipelineCreateInfo pipelineInfo{
+
+		const vk::GraphicsPipelineCreateInfo PipelineInfo{
 			.stageCount = 2,
 			.pStages = shaderStages,
 			.pVertexInputState = &vertexInputInfo,
 			.pInputAssemblyState = &ConfigInfo.InputAssemblyInfo,
-			.pViewportState = &viewportInfo,
+			.pViewportState = &ConfigInfo.ViewportStateInfo,
 			.pRasterizationState = &ConfigInfo.RasterizationInfo,
 			.pMultisampleState = &ConfigInfo.MultisampleInfo,
 			.pDepthStencilState = &ConfigInfo.DepthStencilInfo,
 			.pColorBlendState = &ConfigInfo.ColorBlendInfo,
-			.pDynamicState = nullptr,
+			.pDynamicState = &ConfigInfo.DynamicStateInfo,
 			.layout = ConfigInfo.PipelineLayout,
 			.renderPass = ConfigInfo.RenderPass,
 			.subpass = ConfigInfo.Subpass,
 			.basePipelineIndex = -1,
 		};
 		
-		GraphicsPipeline = Device.GetDevice().createGraphicsPipeline(nullptr, pipelineInfo);
+		GraphicsPipeline = Device.GetDevice().createGraphicsPipeline(nullptr, PipelineInfo);
 	}
 	
 	vk::raii::ShaderModule BMPipeline::CreateShaderModule(const std::vector<char>& ShaderCode)
 	{
 		assert(ShaderCode.size() % 4 == 0 && "Shader code size must be a multiple of 4");
-		vk::ShaderModuleCreateInfo createInfo{
+		const vk::ShaderModuleCreateInfo CreateInfo{
 			.codeSize = ShaderCode.size(),
 			.pCode = reinterpret_cast<const uint32_t*>(ShaderCode.data()),
 		};
 		
-		return Device.GetDevice().createShaderModule(createInfo);
+		return Device.GetDevice().createShaderModule(CreateInfo);
 	}
 
-	void BMPipeline::Bind(VkCommandBuffer CommandBuffer)
+	void BMPipeline::Bind(const VkCommandBuffer CommandBuffer)
 	{
 		vkCmdBindPipeline(CommandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, *GraphicsPipeline);
 	}
 	
-	PipelineConfigInfo BMPipeline::DefaultPipelineConfigInfo(const uint32_t Width, const uint32_t Height)
+	void BMPipeline::DefaultPipelineConfigInfo(PipelineConfigInfo& ConfigInfo) 
 	{
-		PipelineConfigInfo ConfigInfo{};
 		ConfigInfo.InputAssemblyInfo.topology = vk::PrimitiveTopology::eTriangleList;
 		ConfigInfo.InputAssemblyInfo.primitiveRestartEnable = VK_FALSE;
 		
-		ConfigInfo.Viewport.x = 0.0f;
-		ConfigInfo.Viewport.y = 0.0f;
-		ConfigInfo.Viewport.width = static_cast<float>(Width);
-		ConfigInfo.Viewport.height = static_cast<float>(Height);
-		ConfigInfo.Viewport.minDepth = 0.0f;
-		ConfigInfo.Viewport.maxDepth = 1.0f;
-		
-		ConfigInfo.Scissor.offset = vk::Offset2D{0, 0};
-		ConfigInfo.Scissor.extent = vk::Extent2D{Width, Height};
+		ConfigInfo.ViewportStateInfo.viewportCount = 1;
+		ConfigInfo.ViewportStateInfo.pViewports = nullptr;
+		ConfigInfo.ViewportStateInfo.scissorCount = 1;
+		ConfigInfo.ViewportStateInfo.pScissors = nullptr;
 		
 		ConfigInfo.RasterizationInfo.depthClampEnable = VK_FALSE;
 		ConfigInfo.RasterizationInfo.rasterizerDiscardEnable = VK_FALSE;
@@ -179,6 +167,9 @@ namespace BloodMoon
 		ConfigInfo.DepthStencilInfo.front = {};
 		ConfigInfo.DepthStencilInfo.back = {};
 		
-		return ConfigInfo;
+		ConfigInfo.DynamicStateEnables = { vk::DynamicState::eViewport, vk::DynamicState::eScissor };
+		ConfigInfo.DynamicStateInfo.pDynamicStates = ConfigInfo.DynamicStateEnables.data();
+		ConfigInfo.DynamicStateInfo.dynamicStateCount = static_cast<uint32_t>(ConfigInfo.DynamicStateEnables.size());
+		ConfigInfo.DynamicStateInfo.flags = {};
 	}
 }

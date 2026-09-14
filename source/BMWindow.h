@@ -22,14 +22,15 @@ public:
     bool ShouldClose() const;
     VkExtent2D GetExtent() const {return {.width = WindowWidth, .height = WindowHeight};}
 	
-	bool WasWindowResized() const { return bWindowResized; }
-	void SetWindowResized(const bool bValue) { bWindowResized = bValue; }
+	bool WasWindowResized() const { return FrameBufferResized; }
+	void SetWindowResized() { FrameBufferResized = true; }
 private:
+	static void FramebufferResizeCallback(GLFWwindow* Window, int Width, int Height);
     void InitWindow();
     
 	uint32_t WindowWidth = 1280;
 	uint32_t WindowHeight = 720;
-	bool bWindowResized = false;
+	bool FrameBufferResized = false;
     
     std::string WindowTitle;
     

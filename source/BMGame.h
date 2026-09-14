@@ -29,11 +29,14 @@ namespace BloodMoon
         void CreatePipelineLayout();
         void CreatePipeline();
         void CreateCommandBuffers();
+        void FreeCommandBuffers();
         void DrawFrame();
+        void RecreateSwapChain();
+        void RecordCommandBuffer(uint32_t ImageIndex);
         
         BMWindow Window{WIDTH, HEIGHT, "BloodMoon"};
         BMDevice Device{Window};
-        BMSwapChain SwapChain{Device, Window.GetExtent()};
+        std::unique_ptr<BMSwapChain> SwapChain;
         vk::raii::PipelineLayout PipelineLayout = nullptr;
         std::unique_ptr<BMPipeline> Pipeline;
         std::vector<vk::raii::CommandBuffer> CommandBuffers;

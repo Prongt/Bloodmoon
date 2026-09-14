@@ -8,14 +8,19 @@ namespace BloodMoon
 {
 	struct PipelineConfigInfo
 	{
-		vk::Viewport Viewport;
-		vk::Rect2D Scissor;
+		PipelineConfigInfo(const PipelineConfigInfo&) = delete;
+		PipelineConfigInfo() = default;
+		PipelineConfigInfo& operator=(const PipelineConfigInfo&) = delete;
+		
+		vk::PipelineViewportStateCreateInfo ViewportStateInfo;
 		vk::PipelineInputAssemblyStateCreateInfo InputAssemblyInfo;
 		vk::PipelineRasterizationStateCreateInfo RasterizationInfo;
 		vk::PipelineMultisampleStateCreateInfo MultisampleInfo;
 		vk::PipelineColorBlendAttachmentState ColorBlendAttachment;
 		vk::PipelineColorBlendStateCreateInfo ColorBlendInfo;
 		vk::PipelineDepthStencilStateCreateInfo DepthStencilInfo;
+		std::vector<vk::DynamicState> DynamicStateEnables;
+		vk::PipelineDynamicStateCreateInfo DynamicStateInfo;
 		vk::PipelineLayout PipelineLayout = nullptr;
 		vk::RenderPass RenderPass = nullptr;
 		uint32_t Subpass = 0;
@@ -33,7 +38,7 @@ namespace BloodMoon
 		BMPipeline& operator=(BMPipeline&&) = delete;
 		
 		void Bind(VkCommandBuffer CommandBuffer);
-		static PipelineConfigInfo DefaultPipelineConfigInfo(uint32_t Width, uint32_t Height);
+		static void DefaultPipelineConfigInfo(PipelineConfigInfo& ConfigInfo);
 		
 	private:
 		static std::vector<char> ReadFile(const std::string& Filepath);
