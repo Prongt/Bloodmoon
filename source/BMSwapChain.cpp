@@ -127,7 +127,7 @@ namespace BloodMoon
 		CreateInfo.compositeAlpha = vk::CompositeAlphaFlagBitsKHR::eOpaque;
 		CreateInfo.presentMode = PresentMode;
 		CreateInfo.clipped = VK_TRUE;
-		CreateInfo.oldSwapchain = OldSwapChain == nullptr ? nullptr : std::move(OldSwapChain->SwapChain);
+		CreateInfo.oldSwapchain = OldSwapChain ? *OldSwapChain->SwapChain : nullptr;
 
 		SwapChain = Device.GetDevice().createSwapchainKHR(CreateInfo);
 		SwapChainImages = SwapChain.getImages();
