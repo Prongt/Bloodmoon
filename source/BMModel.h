@@ -27,8 +27,8 @@ namespace BloodMoon
 		BMModel(BMModel&&) = delete;
 		BMModel& operator=(BMModel&&) = delete;
 		
-		void Bind(VkCommandBuffer CommandBuffer);
-		void Draw(VkCommandBuffer CommandBuffer);
+		void Bind(vk::CommandBuffer CommandBuffer) const;
+		void Draw(vk::CommandBuffer CommandBuffer) const;
 	private:
 		void CreateVertexBuffers(const std::vector<Vertex>& Vertices);
 		

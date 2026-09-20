@@ -60,7 +60,7 @@ public:
 		vk::raii::Buffer &Buffer,
 		vk::raii::DeviceMemory &BufferMemory) const;
 	vk::raii::CommandBuffer BeginSingleTimeCommands() const;
-	void EndSingleTimeCommands(vk::raii::CommandBuffer &CommandBuffer) const;
+	void EndSingleTimeCommands(const vk::raii::CommandBuffer &CommandBuffer) const;
 	void CopyBuffer(vk::Buffer SrcBuffer, vk::Buffer DstBuffer, vk::DeviceSize Size) const;
 	void CopyBufferToImage(
 		vk::Buffer Buffer, vk::Image Image, uint32_t Width, uint32_t Height, uint32_t LayerCount) const;

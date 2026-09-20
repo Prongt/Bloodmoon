@@ -1,7 +1,5 @@
 #include "BMModel.h"
 
-#include <cassert>
-#include <cstring>
 #include <stdexcept>
 
 namespace BloodMoon
@@ -33,31 +31,45 @@ namespace BloodMoon
 		CreateVertexBuffers(Vertices);
 	}
 	
-	void BMModel::Bind(const VkCommandBuffer CommandBuffer)
+	void BMModel::Bind(vk::CommandBuffer CommandBuffer) const
 	{
-		const VkBuffer Buffers[] = {*VertexBuffer};
-		constexpr VkDeviceSize Offsets[] = {0};
-		vkCmdBindVertexBuffers(CommandBuffer, 0, 1, Buffers, Offsets);
+		const vk::Buffer Buffers[] = {*VertexBuffer};
+		constexpr vk::DeviceSize Offsets[] = {0};
+		CommandBuffer.bindVertexBuffers(0, Buffers, Offsets);
 	}
 	
-	void BMModel::Draw(const VkCommandBuffer CommandBuffer)
+	void BMModel::Draw(vk::CommandBuffer CommandBuffer) const
 	{
-		vkCmdDraw(CommandBuffer, VertexCount, 1, 0, 0);
+		CommandBuffer.draw(VertexCount, 1, 0, 0);
 	}
 	
 	void BMModel::CreateVertexBuffers(const std::vector<Vertex>& Vertices)
 	{
 		VertexCount = static_cast<uint32_t>(Vertices.size());
-		assert(VertexCount >= 3 && "Vertex count must be at least 3");
-		const VkDeviceSize BufferSize = sizeof(Vertex) * VertexCount;
+		if (VertexCount < 3)
+		{
+			throw std::runtime_error("Vertex count must be at least 3");
+		}
+		const vk::DeviceSize BufferSize = sizeof(Vertex) * Vertices.size();
+
+		vk::raii::Buffer StagingBuffer = nullptr;
+		vk::raii::DeviceMemory StagingBufferMemory = nullptr;
 		Device.CreateBuffer(BufferSize,
-			vk::BufferUsageFlagBits::eVertexBuffer,
+			vk::BufferUsageFlagBits::eTransferSrc,
 			vk::MemoryPropertyFlagBits::eHostVisible | vk::MemoryPropertyFlagBits::eHostCoherent,
+			StagingBuffer,
+			StagingBufferMemory);
+
+		void* Data = StagingBufferMemory.mapMemory(0, BufferSize);
+		std::memcpy(Data, Vertices.data(), static_cast<size_t>(BufferSize));
+		StagingBufferMemory.unmapMemory();
+
+		Device.CreateBuffer(BufferSize,
+			vk::BufferUsageFlagBits::eVertexBuffer | vk::BufferUsageFlagBits::eTransferDst,
+			vk::MemoryPropertyFlagBits::eDeviceLocal,
 			VertexBuffer,
 			VertexBufferMemory);
 
-		void* Data = VertexBufferMemory.mapMemory(0, BufferSize);
-		memcpy(Data, Vertices.data(), static_cast<size_t>(BufferSize));
-		VertexBufferMemory.unmapMemory();
+		Device.CopyBuffer(*StagingBuffer, *VertexBuffer, BufferSize);
 	}
 }

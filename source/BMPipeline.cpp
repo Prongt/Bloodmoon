@@ -50,7 +50,7 @@ namespace BloodMoon
 		vk::raii::ShaderModule VertexShaderModule = CreateShaderModule(VertexShader);
 		vk::raii::ShaderModule FragmentShaderModule = CreateShaderModule(FragmentShader);
 		
-		vk::PipelineShaderStageCreateInfo shaderStages[2]{
+		vk::PipelineShaderStageCreateInfo ShaderStages[2]{
 			{
 				.stage = vk::ShaderStageFlagBits::eVertex,
 				.module = *VertexShaderModule,
@@ -65,7 +65,7 @@ namespace BloodMoon
 
 		const std::vector<vk::VertexInputBindingDescription> BindingDescriptions = BMModel::Vertex::GetBindingDescriptions();
 		const std::vector<vk::VertexInputAttributeDescription> AttributeDescriptions = BMModel::Vertex::GetAttributeDescriptions();
-		vk::PipelineVertexInputStateCreateInfo vertexInputInfo{
+		vk::PipelineVertexInputStateCreateInfo VertexInputInfo{
 			.vertexBindingDescriptionCount = static_cast<uint32_t>(BindingDescriptions.size()),
 			.pVertexBindingDescriptions = BindingDescriptions.data(),
 			.vertexAttributeDescriptionCount = static_cast<uint32_t>(AttributeDescriptions.size()),
@@ -75,8 +75,8 @@ namespace BloodMoon
 
 		const vk::GraphicsPipelineCreateInfo PipelineInfo{
 			.stageCount = 2,
-			.pStages = shaderStages,
-			.pVertexInputState = &vertexInputInfo,
+			.pStages = ShaderStages,
+			.pVertexInputState = &VertexInputInfo,
 			.pInputAssemblyState = &ConfigInfo.InputAssemblyInfo,
 			.pViewportState = &ConfigInfo.ViewportStateInfo,
 			.pRasterizationState = &ConfigInfo.RasterizationInfo,
@@ -104,9 +104,9 @@ namespace BloodMoon
 		return Device.GetDevice().createShaderModule(CreateInfo);
 	}
 
-	void BMPipeline::Bind(const VkCommandBuffer CommandBuffer)
+	void BMPipeline::Bind(vk::CommandBuffer CommandBuffer) const
 	{
-		vkCmdBindPipeline(CommandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, *GraphicsPipeline);
+		CommandBuffer.bindPipeline(vk::PipelineBindPoint::eGraphics, *GraphicsPipeline);
 	}
 	
 	void BMPipeline::DefaultPipelineConfigInfo(PipelineConfigInfo& ConfigInfo) 

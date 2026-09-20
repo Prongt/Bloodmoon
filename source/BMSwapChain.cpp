@@ -2,20 +2,19 @@
 
 // std
 #include <array>
-#include <cstdlib>
 #include <iostream>
 #include <limits>
 #include <stdexcept>
 
 namespace BloodMoon
 {
-	BMSwapChain::BMSwapChain(BMDevice& Device, VkExtent2D WindowExtent)
+	BMSwapChain::BMSwapChain(BMDevice& Device, vk::Extent2D WindowExtent)
 		: Device{Device}, WindowExtent{WindowExtent}
 	{
 		Init();
 	}
-	BMSwapChain::BMSwapChain(BMDevice& Device, VkExtent2D WindowExtent, std::shared_ptr<BMSwapChain> Previous)
-		:Device{Device}, WindowExtent{WindowExtent}, OldSwapChain(Previous)
+	BMSwapChain::BMSwapChain(BMDevice& Device, vk::Extent2D WindowExtent, std::unique_ptr<BMSwapChain> Previous)
+		:Device{Device}, WindowExtent{WindowExtent}, OldSwapChain(std::move(Previous))
 	{
 		Init();
 		OldSwapChain = nullptr;
@@ -31,7 +30,7 @@ namespace BloodMoon
 		CreateSyncObjects();
 	}
 
-	VkResult BMSwapChain::AcquireNextImage(uint32_t* ImageIndex)
+	vk::Result BMSwapChain::AcquireNextImage(uint32_t* ImageIndex)
 	{
 		(void)Device.GetDevice().waitForFences(*InFlightFences[CurrentFrame], VK_TRUE, std::numeric_limits<uint64_t>::max());
 
@@ -41,19 +40,22 @@ namespace BloodMoon
 			nullptr);
 
 		*ImageIndex = Index;
-		return static_cast<VkResult>(Result);
-	}
 
-	VkResult BMSwapChain::SubmitCommandBuffers(
-		const vk::CommandBuffer* Buffers, uint32_t* ImageIndex)
-	{
+		// Wait until the previous frame using this image is done before recording into its command buffer.
 		if (ImagesInFlight[*ImageIndex] != nullptr)
 		{
 			(void)Device.GetDevice().waitForFences(ImagesInFlight[*ImageIndex], VK_TRUE, std::numeric_limits<uint64_t>::max());
 		}
+
+		return Result;
+	}
+
+	vk::Result BMSwapChain::SubmitCommandBuffers(
+		const vk::CommandBuffer* Buffers, uint32_t* ImageIndex)
+	{
 		ImagesInFlight[*ImageIndex] = *InFlightFences[CurrentFrame];
 
-		const vk::PipelineStageFlags WaitStages = vk::PipelineStageFlagBits::eColorAttachmentOutput;
+		constexpr vk::PipelineStageFlags WaitStages = vk::PipelineStageFlagBits::eColorAttachmentOutput;
 		const vk::SubmitInfo SubmitInfo{
 			.waitSemaphoreCount = 1,
 			.pWaitSemaphores = &*ImageAvailableSemaphores[CurrentFrame],
@@ -79,7 +81,7 @@ namespace BloodMoon
 
 		CurrentFrame = (CurrentFrame + 1) % MaxFramesInFlight;
 
-		return static_cast<VkResult>(Result);
+		return Result;
 	}
 
 	void BMSwapChain::CreateSwapChain()
@@ -171,7 +173,7 @@ namespace BloodMoon
 			.finalLayout = vk::ImageLayout::eDepthStencilAttachmentOptimal,
 		};
 
-		const vk::AttachmentReference DepthAttachmentRef{
+		constexpr vk::AttachmentReference DepthAttachmentRef{
 			.attachment = 1,
 			.layout = vk::ImageLayout::eDepthStencilAttachmentOptimal,
 		};
@@ -187,7 +189,7 @@ namespace BloodMoon
 			.finalLayout = vk::ImageLayout::ePresentSrcKHR,
 		};
 
-		const vk::AttachmentReference ColorAttachmentRef{
+		constexpr vk::AttachmentReference ColorAttachmentRef{
 			.attachment = 0,
 			.layout = vk::ImageLayout::eColorAttachmentOptimal,
 		};
@@ -199,7 +201,7 @@ namespace BloodMoon
 			.pDepthStencilAttachment = &DepthAttachmentRef,
 		};
 
-		const vk::SubpassDependency Dependency{
+		constexpr vk::SubpassDependency Dependency{
 			.srcSubpass = VK_SUBPASS_EXTERNAL,
 			.dstSubpass = 0,
 			.srcStageMask = vk::PipelineStageFlagBits::eColorAttachmentOutput | vk::PipelineStageFlagBits::eEarlyFragmentTests,
@@ -275,6 +277,9 @@ namespace BloodMoon
 				.viewType = vk::ImageViewType::e2D,
 				.format = DepthFormat,
 				.subresourceRange = vk::ImageSubresourceRange{
+					// Depth-only aspect; if FindDepthFormat selects a combined
+					// depth-stencil format (eD32SfloatS8Uint / eD24UnormS8Uint),
+					// the stencil component is unused.
 					.aspectMask = vk::ImageAspectFlagBits::eDepth,
 					.baseMipLevel = 0,
 					.levelCount = 1,
@@ -294,8 +299,8 @@ namespace BloodMoon
 		InFlightFences.reserve(MaxFramesInFlight);
 		ImagesInFlight.resize(ImageCount(), nullptr);
 
-		const vk::SemaphoreCreateInfo SemaphoreInfo{};
-		const vk::FenceCreateInfo FenceInfo{
+		constexpr vk::SemaphoreCreateInfo SemaphoreInfo{};
+		constexpr vk::FenceCreateInfo FenceInfo{
 			.flags = vk::FenceCreateFlagBits::eSignaled,
 		};
 
@@ -348,19 +353,17 @@ namespace BloodMoon
 		{
 			return Capabilities.currentExtent;
 		}
-		else
-		{
-			vk::Extent2D ActualExtent;
-			ActualExtent = WindowExtent;
-			ActualExtent.width = std::max(
-				Capabilities.minImageExtent.width,
-				std::min(Capabilities.maxImageExtent.width, ActualExtent.width));
-			ActualExtent.height = std::max(
-				Capabilities.minImageExtent.height,
-				std::min(Capabilities.maxImageExtent.height, ActualExtent.height));
+		
+		vk::Extent2D ActualExtent;
+		ActualExtent = WindowExtent;
+		ActualExtent.width = std::max(
+			Capabilities.minImageExtent.width,
+			std::min(Capabilities.maxImageExtent.width, ActualExtent.width));
+		ActualExtent.height = std::max(
+			Capabilities.minImageExtent.height,
+			std::min(Capabilities.maxImageExtent.height, ActualExtent.height));
 
-			return ActualExtent;
-		}
+		return ActualExtent;
 	}
 
 	vk::Format BMSwapChain::FindDepthFormat() const

@@ -6,6 +6,10 @@
 
 namespace BloodMoon
 {
+	// Holds create-info structs for the graphics pipeline. Several members contain
+	// internal pointers to other members (e.g. ColorBlendInfo.pAttachments points
+	// to ColorBlendAttachment), set by DefaultPipelineConfigInfo. The struct must
+	// outlive the pipeline creation call and must not be moved or copied.
 	struct PipelineConfigInfo
 	{
 		PipelineConfigInfo(const PipelineConfigInfo&) = delete;
@@ -37,7 +41,7 @@ namespace BloodMoon
 		BMPipeline(BMPipeline&&) = delete;
 		BMPipeline& operator=(BMPipeline&&) = delete;
 		
-		void Bind(VkCommandBuffer CommandBuffer);
+		void Bind(vk::CommandBuffer CommandBuffer) const;
 		static void DefaultPipelineConfigInfo(PipelineConfigInfo& ConfigInfo);
 		
 	private:

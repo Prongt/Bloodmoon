@@ -20,10 +20,10 @@ public:
     BMWindow& operator=(BMWindow&&) = delete;
     
     bool ShouldClose() const;
-    VkExtent2D GetExtent() const {return {.width = WindowWidth, .height = WindowHeight};}
+    vk::Extent2D GetExtent() const {return {.width = WindowWidth, .height = WindowHeight};}
 	
 	bool WasWindowResized() const { return FrameBufferResized; }
-	void SetWindowResized() { FrameBufferResized = true; }
+	void ResetWindowResized() { FrameBufferResized = false; }
 private:
 	static void FramebufferResizeCallback(GLFWwindow* Window, int Width, int Height);
     void InitWindow();

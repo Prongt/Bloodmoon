@@ -1,6 +1,5 @@
 #include "BMEngineDevice.h"
 
-#include <cstring>
 #include <iostream>
 #include <set>
 #include <unordered_set>
@@ -8,7 +7,7 @@
 namespace BloodMoon {
 
 // local callback functions
-static VKAPI_ATTR vk::Bool32 VKAPI_CALL debugCallback(
+static VKAPI_ATTR vk::Bool32 VKAPI_CALL DebugCallback(
 	[[maybe_unused]] vk::DebugUtilsMessageSeverityFlagBitsEXT MessageSeverity,
 	[[maybe_unused]] vk::DebugUtilsMessageTypeFlagsEXT MessageType,
 		const vk::DebugUtilsMessengerCallbackDataEXT *PCallbackData,
@@ -33,7 +32,7 @@ void BMDevice::CreateInstance() {
 		throw std::runtime_error("validation layers requested, but not available!");
 	}
 
-	constexpr vk::ApplicationInfo appInfo{
+	constexpr vk::ApplicationInfo AppInfo{
 		.pApplicationName = "Blood Moon Game",
 		.applicationVersion = VK_MAKE_VERSION(1, 0, 0),
 		.pEngineName = "Blood Moon",
@@ -41,43 +40,43 @@ void BMDevice::CreateInstance() {
 		.apiVersion = vk::ApiVersion14,
 	};
 
-	auto extensions = GetRequiredExtensions();
+	std::vector<const char*> Extensions = GetRequiredExtensions();
 
-	vk::InstanceCreateInfo createInfo{
-		.pApplicationInfo = &appInfo,
-		.enabledExtensionCount = static_cast<uint32_t>(extensions.size()),
-		.ppEnabledExtensionNames = extensions.data(),
+	vk::InstanceCreateInfo CreateInfo{
+		.pApplicationInfo = &AppInfo,
+		.enabledExtensionCount = static_cast<uint32_t>(Extensions.size()),
+		.ppEnabledExtensionNames = Extensions.data(),
 	};
 
-	vk::DebugUtilsMessengerCreateInfoEXT debugCreateInfo;
+	vk::DebugUtilsMessengerCreateInfoEXT DebugCreateInfo;
 	if (EnableValidationLayers) {
-		createInfo.enabledLayerCount = static_cast<uint32_t>(ValidationLayers.size());
-		createInfo.ppEnabledLayerNames = ValidationLayers.data();
+		CreateInfo.enabledLayerCount = static_cast<uint32_t>(ValidationLayers.size());
+		CreateInfo.ppEnabledLayerNames = ValidationLayers.data();
 
-		PopulateDebugMessengerCreateInfo(debugCreateInfo);
-		createInfo.pNext = &debugCreateInfo;
+		PopulateDebugMessengerCreateInfo(DebugCreateInfo);
+		CreateInfo.pNext = &DebugCreateInfo;
 	} else {
-		createInfo.enabledLayerCount = 0;
-		createInfo.pNext = nullptr;
+		CreateInfo.enabledLayerCount = 0;
+		CreateInfo.pNext = nullptr;
 	}
 
-	Instance = vk::raii::Instance(Context, createInfo);
+	Instance = vk::raii::Instance(Context, CreateInfo);
 
 	CheckGlfwRequiredInstanceExtensions();
 }
 
 void BMDevice::PickPhysicalDevice() {
-	auto devices = Instance.enumeratePhysicalDevices();
-	if (devices.empty()) {
+	const auto Devices = Instance.enumeratePhysicalDevices();
+	if (Devices.empty()) {
 		throw std::runtime_error("failed to find GPUs with Vulkan support!");
 	}
 	if (EnableValidationLayers) {
-		std::cout << "Device count: " << devices.size() << std::endl;
+		std::cout << "Device count: " << Devices.size() << std::endl;
 	}
 
-	for (auto &device : devices) {
-		if (IsDeviceSuitable(device)) {
-			PhysicalDevice = device;
+	for (auto &Device : Devices) {
+		if (IsDeviceSuitable(Device)) {
+			PhysicalDevice = Device;
 			break;
 		}
 	}
@@ -93,72 +92,72 @@ void BMDevice::PickPhysicalDevice() {
 }
 
 void BMDevice::CreateLogicalDevice() {
-	QueueFamilyIndices indices = FindQueueFamilies(PhysicalDevice);
+	QueueFamilyIndices Indices = FindQueueFamilies(PhysicalDevice);
 
-	std::vector<vk::DeviceQueueCreateInfo> queueCreateInfos;
-	std::set<uint32_t> uniqueQueueFamilies = {indices.GraphicsFamily, indices.PresentFamily};
+	std::vector<vk::DeviceQueueCreateInfo> QueueCreateInfos;
+	std::set<uint32_t> UniqueQueueFamilies = {Indices.GraphicsFamily, Indices.PresentFamily};
 
-	float queuePriority = 1.0f;
-	for (uint32_t queueFamily : uniqueQueueFamilies) {
-		vk::DeviceQueueCreateInfo queueCreateInfo{
-			.queueFamilyIndex = queueFamily,
+	float QueuePriority = 1.0f;
+	for (uint32_t QueueFamily : UniqueQueueFamilies) {
+		vk::DeviceQueueCreateInfo QueueCreateInfo{
+			.queueFamilyIndex = QueueFamily,
 			.queueCount = 1,
-			.pQueuePriorities = &queuePriority,
+			.pQueuePriorities = &QueuePriority,
 		};
-		queueCreateInfos.push_back(queueCreateInfo);
+		QueueCreateInfos.push_back(QueueCreateInfo);
 	}
 
-	vk::PhysicalDeviceFeatures deviceFeatures{};
-	deviceFeatures.samplerAnisotropy = VK_TRUE;
+	vk::PhysicalDeviceFeatures DeviceFeatures{};
+	DeviceFeatures.samplerAnisotropy = VK_TRUE;
 
-	vk::DeviceCreateInfo createInfo{
-		.queueCreateInfoCount = static_cast<uint32_t>(queueCreateInfos.size()),
-		.pQueueCreateInfos = queueCreateInfos.data(),
+	vk::DeviceCreateInfo CreateInfo{
+		.queueCreateInfoCount = static_cast<uint32_t>(QueueCreateInfos.size()),
+		.pQueueCreateInfos = QueueCreateInfos.data(),
 		.enabledExtensionCount = static_cast<uint32_t>(DeviceExtensions.size()),
 		.ppEnabledExtensionNames = DeviceExtensions.data(),
-		.pEnabledFeatures = &deviceFeatures,
+		.pEnabledFeatures = &DeviceFeatures,
 	};
 
-	Device_ = vk::raii::Device(PhysicalDevice, createInfo);
+	Device_ = vk::raii::Device(PhysicalDevice, CreateInfo);
 
-	GraphicsQueue_ = vk::raii::Queue(Device_, indices.GraphicsFamily, 0);
-	PresentQueue_ = vk::raii::Queue(Device_, indices.PresentFamily, 0);
+	GraphicsQueue_ = vk::raii::Queue(Device_, Indices.GraphicsFamily, 0);
+	PresentQueue_ = vk::raii::Queue(Device_, Indices.PresentFamily, 0);
 }
 
 void BMDevice::CreateCommandPool() {
-	const QueueFamilyIndices queueFamilyIndices = FindPhysicalQueueFamilies();
+	const QueueFamilyIndices QueueFamilyIndices = FindPhysicalQueueFamilies();
 
-	vk::CommandPoolCreateInfo poolInfo{
+	const vk::CommandPoolCreateInfo PoolInfo{
 		.flags = vk::CommandPoolCreateFlagBits::eTransient | vk::CommandPoolCreateFlagBits::eResetCommandBuffer,
-		.queueFamilyIndex = queueFamilyIndices.GraphicsFamily,
+		.queueFamilyIndex = QueueFamilyIndices.GraphicsFamily,
 	};
 
-	CommandPool = vk::raii::CommandPool(Device_, poolInfo);
+	CommandPool = vk::raii::CommandPool(Device_, PoolInfo);
 }
 
 void BMDevice::CreateSurface() {
-	VkSurfaceKHR rawSurface = VK_NULL_HANDLE;
-	VkInstance rawInstance = *Instance;
-	Window.CreateWindowSurface(rawInstance, &rawSurface);
-	Surface_ = vk::raii::SurfaceKHR(Instance, rawSurface);
+	VkSurfaceKHR RawSurface = VK_NULL_HANDLE;
+	const VkInstance RawInstance = *Instance;
+	Window.CreateWindowSurface(RawInstance, &RawSurface);
+	Surface_ = vk::raii::SurfaceKHR(Instance, RawSurface);
 }
 
 bool BMDevice::IsDeviceSuitable(vk::raii::PhysicalDevice const &Device) const
 {
-	QueueFamilyIndices indices = FindQueueFamilies(Device);
+	QueueFamilyIndices Indices = FindQueueFamilies(Device);
 
-	bool extensionsSupported = CheckDeviceExtensionSupport(Device);
+	bool ExtensionsSupported = CheckDeviceExtensionSupport(Device);
 
-	bool swapChainAdequate = false;
-	if (extensionsSupported) {
-		SwapChainSupportDetails swapChainSupport = QuerySwapChainSupport(Device);
-		swapChainAdequate = !swapChainSupport.Formats.empty() && !swapChainSupport.PresentModes.empty();
+	bool SwapChainAdequate = false;
+	if (ExtensionsSupported) {
+		SwapChainSupportDetails SwapChainSupport = QuerySwapChainSupport(Device);
+		SwapChainAdequate = !SwapChainSupport.Formats.empty() && !SwapChainSupport.PresentModes.empty();
 	}
 
-	vk::PhysicalDeviceFeatures supportedFeatures = Device.getFeatures();
+	vk::PhysicalDeviceFeatures SupportedFeatures = Device.getFeatures();
 
-	return indices.IsComplete() && extensionsSupported && swapChainAdequate &&
-				 supportedFeatures.samplerAnisotropy;
+	return Indices.IsComplete() && ExtensionsSupported && SwapChainAdequate &&
+				 SupportedFeatures.samplerAnisotropy;
 }
 
 void BMDevice::PopulateDebugMessengerCreateInfo(
@@ -169,33 +168,33 @@ void BMDevice::PopulateDebugMessengerCreateInfo(
 		.messageType = vk::DebugUtilsMessageTypeFlagBitsEXT::eGeneral |
 		               vk::DebugUtilsMessageTypeFlagBitsEXT::eValidation |
 		               vk::DebugUtilsMessageTypeFlagBitsEXT::ePerformance,
-		.pfnUserCallback = debugCallback,
+		.pfnUserCallback = DebugCallback,
 		.pUserData = nullptr,
 	};
 }
 
 void BMDevice::SetupDebugMessenger() {
 	if (!EnableValidationLayers) return;
-	vk::DebugUtilsMessengerCreateInfoEXT createInfo;
-	PopulateDebugMessengerCreateInfo(createInfo);
-	DebugMessenger = Instance.createDebugUtilsMessengerEXT(createInfo);
+	vk::DebugUtilsMessengerCreateInfoEXT CreateInfo;
+	PopulateDebugMessengerCreateInfo(CreateInfo);
+	DebugMessenger = Instance.createDebugUtilsMessengerEXT(CreateInfo);
 }
 
 bool BMDevice::CheckValidationLayerSupport() const
 {
-	auto availableLayers = Context.enumerateInstanceLayerProperties();
+	const auto AvailableLayers = Context.enumerateInstanceLayerProperties();
 
-	for (const char *layerName : ValidationLayers) {
-		bool layerFound = false;
+	for (const char *LayerName : ValidationLayers) {
+		bool LayerFound = false;
 
-		for (const auto &layerProperties : availableLayers) {
-			if (strcmp(layerName, layerProperties.layerName) == 0) {
-				layerFound = true;
+		for (const auto &LayerProperties : AvailableLayers) {
+			if (strcmp(LayerName, LayerProperties.layerName) == 0) {
+				LayerFound = true;
 				break;
 			}
 		}
 
-		if (!layerFound) {
+		if (!LayerFound) {
 			return false;
 		}
 	}
@@ -205,96 +204,100 @@ bool BMDevice::CheckValidationLayerSupport() const
 
 std::vector<const char *> BMDevice::GetRequiredExtensions() const
 {
-	uint32_t glfwExtensionCount = 0;
-	const char** glfwExtensions = glfwGetRequiredInstanceExtensions(&glfwExtensionCount);
-
-	std::vector<const char *> extensions(glfwExtensions, glfwExtensions + glfwExtensionCount);
-
-	if (EnableValidationLayers) {
-		extensions.push_back(VK_EXT_DEBUG_UTILS_EXTENSION_NAME);
+	uint32_t GlfwExtensionCount = 0;
+	const char** GlfwExtensions = glfwGetRequiredInstanceExtensions(&GlfwExtensionCount);
+	if (GlfwExtensions == nullptr)
+	{
+		throw std::runtime_error("failed to get required GLFW instance extensions — Vulkan not available");
 	}
 
-	return extensions;
+	std::vector<const char *> Extensions(GlfwExtensions, GlfwExtensions + GlfwExtensionCount);
+
+	if (EnableValidationLayers) {
+		Extensions.push_back(VK_EXT_DEBUG_UTILS_EXTENSION_NAME);
+	}
+
+	return Extensions;
 }
 
 void BMDevice::CheckGlfwRequiredInstanceExtensions() const
 {
-	auto extensions = Context.enumerateInstanceExtensionProperties();
+	const auto Extensions = Context.enumerateInstanceExtensionProperties();
 
-	std::unordered_set<std::string> available;
-	for (const auto &extension : extensions) {
-		available.insert(extension.extensionName);
+	std::unordered_set<std::string> Available;
+	for (const auto &Extension : Extensions) {
+		Available.insert(Extension.extensionName);
 	}
 
-	const auto requiredExtensions = GetRequiredExtensions();
-	for (const auto &required : requiredExtensions) {
-		if (!available.contains(required)) {
-			throw std::runtime_error("Missing required GLFW extension: " + std::string(required));
+	const auto RequiredExtensions = GetRequiredExtensions();
+	for (const auto &Required : RequiredExtensions) {
+		if (!Available.contains(Required)) {
+			throw std::runtime_error("Missing required GLFW extension: " + std::string(Required));
 		}
 	}
 }
 
 bool BMDevice::CheckDeviceExtensionSupport(vk::raii::PhysicalDevice const &Device) const
 {
-	auto availableExtensions = Device.enumerateDeviceExtensionProperties();
+	const auto AvailableExtensions = Device.enumerateDeviceExtensionProperties();
 
-	std::set<std::string> requiredExtensions(DeviceExtensions.begin(), DeviceExtensions.end());
+	std::set<std::string> RequiredExtensions(DeviceExtensions.begin(), DeviceExtensions.end());
 
-	for (const auto &extension : availableExtensions) {
-		requiredExtensions.erase(extension.extensionName);
+	for (const auto &Extension : AvailableExtensions) {
+		RequiredExtensions.erase(Extension.extensionName);
 	}
 
-	return requiredExtensions.empty();
+	return RequiredExtensions.empty();
 }
 
 QueueFamilyIndices BMDevice::FindQueueFamilies(vk::raii::PhysicalDevice const &Device) const
 {
-	QueueFamilyIndices indices;
+	QueueFamilyIndices Indices;
 
-	auto queueFamilies = Device.getQueueFamilyProperties();
+	const auto QueueFamilies = Device.getQueueFamilyProperties();
 
-	uint32_t i = 0;
-	for (const auto &queueFamily : queueFamilies) {
-		if (queueFamily.queueCount > 0 && queueFamily.queueFlags & vk::QueueFlagBits::eGraphics) {
-			indices.GraphicsFamily = i;
-			indices.GraphicsFamilyHasValue = true;
+	uint32_t I = 0;
+	for (const auto &QueueFamily : QueueFamilies) {
+		if (QueueFamily.queueCount > 0 && QueueFamily.queueFlags & vk::QueueFlagBits::eGraphics) {
+			Indices.GraphicsFamily = I;
+			Indices.GraphicsFamilyHasValue = true;
 		}
-		vk::Bool32 presentSupport = Device.getSurfaceSupportKHR(i, *Surface_);
-		if (queueFamily.queueCount > 0 && presentSupport) {
-			indices.PresentFamily = i;
-			indices.PresentFamilyHasValue = true;
+		const vk::Bool32 PresentSupport = Device.getSurfaceSupportKHR(I, *Surface_);
+		if (QueueFamily.queueCount > 0 && PresentSupport) {
+			Indices.PresentFamily = I;
+			Indices.PresentFamilyHasValue = true;
 		}
-		if (indices.IsComplete()) {
+		if (Indices.IsComplete()) {
 			break;
 		}
 
-		i++;
+		I++;
 	}
 
-	return indices;
+	return Indices;
 }
 
 SwapChainSupportDetails BMDevice::QuerySwapChainSupport(vk::raii::PhysicalDevice const &Device) const
 {
-	SwapChainSupportDetails details;
-	details.Capabilities = Device.getSurfaceCapabilitiesKHR(*Surface_);
-	details.Formats = Device.getSurfaceFormatsKHR(*Surface_);
-	details.PresentModes = Device.getSurfacePresentModesKHR(*Surface_);
-	return details;
+	SwapChainSupportDetails Details;
+	Details.Capabilities = Device.getSurfaceCapabilitiesKHR(*Surface_);
+	Details.Formats = Device.getSurfaceFormatsKHR(*Surface_);
+	Details.PresentModes = Device.getSurfacePresentModesKHR(*Surface_);
+	return Details;
 }
 
 vk::Format BMDevice::FindSupportedFormat(
 		const std::vector<vk::Format> &Candidates, const vk::ImageTiling Tiling, const vk::FormatFeatureFlags Features) const
 {
-	for (const vk::Format format : Candidates) {
-		vk::FormatProperties props = PhysicalDevice.getFormatProperties(format);
+	for (const vk::Format Format : Candidates) {
+		vk::FormatProperties Props = PhysicalDevice.getFormatProperties(Format);
 
-		if (Tiling == vk::ImageTiling::eLinear && (props.linearTilingFeatures & Features) == Features) {
-			return format;
+		if (Tiling == vk::ImageTiling::eLinear && (Props.linearTilingFeatures & Features) == Features) {
+			return Format;
 		}
 
-		if (Tiling == vk::ImageTiling::eOptimal && (props.optimalTilingFeatures & Features) == Features) {
-			return format;
+		if (Tiling == vk::ImageTiling::eOptimal && (Props.optimalTilingFeatures & Features) == Features) {
+			return Format;
 		}
 	}
 	throw std::runtime_error("failed to find supported format!");
@@ -302,11 +305,11 @@ vk::Format BMDevice::FindSupportedFormat(
 
 uint32_t BMDevice::FindMemoryType(const uint32_t TypeFilter, const vk::MemoryPropertyFlags Properties) const
 {
-	vk::PhysicalDeviceMemoryProperties memProperties = PhysicalDevice.getMemoryProperties();
-	for (uint32_t i = 0; i < memProperties.memoryTypeCount; i++) {
-		if ((TypeFilter & (1U << i)) &&
-				(memProperties.memoryTypes[i].propertyFlags & Properties) == Properties) {
-			return i;
+	const vk::PhysicalDeviceMemoryProperties MemProperties = PhysicalDevice.getMemoryProperties();
+	for (uint32_t I = 0; I < MemProperties.memoryTypeCount; I++) {
+		if ((TypeFilter & (1U << I)) &&
+				(MemProperties.memoryTypes[I].propertyFlags & Properties) == Properties) {
+			return I;
 		}
 	}
 
@@ -320,77 +323,77 @@ void BMDevice::CreateBuffer(
 		vk::raii::Buffer &Buffer,
 		vk::raii::DeviceMemory &BufferMemory) const
 {
-	vk::BufferCreateInfo bufferInfo{
+	const vk::BufferCreateInfo BufferInfo{
 		.size = Size,
 		.usage = Usage,
 		.sharingMode = vk::SharingMode::eExclusive,
 	};
 
-	Buffer = Device_.createBuffer(bufferInfo);
+	Buffer = Device_.createBuffer(BufferInfo);
 
-	vk::MemoryRequirements memRequirements = Buffer.getMemoryRequirements();
+	const vk::MemoryRequirements MemRequirements = Buffer.getMemoryRequirements();
 
-	vk::MemoryAllocateInfo allocInfo{
-		.allocationSize = memRequirements.size,
-		.memoryTypeIndex = FindMemoryType(memRequirements.memoryTypeBits, Properties),
+	const vk::MemoryAllocateInfo AllocInfo{
+		.allocationSize = MemRequirements.size,
+		.memoryTypeIndex = FindMemoryType(MemRequirements.memoryTypeBits, Properties),
 	};
 
-	BufferMemory = Device_.allocateMemory(allocInfo);
+	BufferMemory = Device_.allocateMemory(AllocInfo);
 
 	Buffer.bindMemory(*BufferMemory, 0);
 }
 
 vk::raii::CommandBuffer BMDevice::BeginSingleTimeCommands() const
 {
-	vk::CommandBufferAllocateInfo allocInfo{
+	const vk::CommandBufferAllocateInfo AllocInfo{
 		.commandPool = *CommandPool,
 		.level = vk::CommandBufferLevel::ePrimary,
 		.commandBufferCount = 1,
 	};
 
-	vk::raii::CommandBuffer commandBuffer = std::move(Device_.allocateCommandBuffers(allocInfo).front());
+	vk::raii::CommandBuffer CommandBuffer = std::move(Device_.allocateCommandBuffers(AllocInfo).front());
 
-	vk::CommandBufferBeginInfo beginInfo{
+	constexpr vk::CommandBufferBeginInfo BeginInfo{
 		.flags = vk::CommandBufferUsageFlagBits::eOneTimeSubmit,
 	};
 
-	commandBuffer.begin(beginInfo);
-	return commandBuffer;
+	CommandBuffer.begin(BeginInfo);
+	return CommandBuffer;
 }
 
-void BMDevice::EndSingleTimeCommands(vk::raii::CommandBuffer &CommandBuffer) const
+void BMDevice::EndSingleTimeCommands(const vk::raii::CommandBuffer &CommandBuffer) const
 {
 	CommandBuffer.end();
 
-	vk::SubmitInfo submitInfo{
+	const vk::SubmitInfo SubmitInfo{
 		.commandBufferCount = 1,
 		.pCommandBuffers = &*CommandBuffer,
 	};
 
-	GraphicsQueue_.submit(submitInfo, nullptr);
+	GraphicsQueue_.submit(SubmitInfo, nullptr);
 	GraphicsQueue_.waitIdle();
 }
 
 void BMDevice::CopyBuffer(const vk::Buffer SrcBuffer, const vk::Buffer DstBuffer, const vk::DeviceSize Size) const
 {
-	vk::raii::CommandBuffer commandBuffer = BeginSingleTimeCommands();
+	const vk::raii::CommandBuffer CommandBuffer = BeginSingleTimeCommands();
 
-	vk::BufferCopy copyRegion{
+	const vk::BufferCopy CopyRegion{
 		.srcOffset = 0,
 		.dstOffset = 0,
 		.size = Size,
 	};
-	commandBuffer.copyBuffer(SrcBuffer, DstBuffer, copyRegion);
+	CommandBuffer.copyBuffer(SrcBuffer, DstBuffer, CopyRegion);
 
-	EndSingleTimeCommands(commandBuffer);
+	EndSingleTimeCommands(CommandBuffer);
 }
 
 void BMDevice::CopyBufferToImage(
 		const vk::Buffer Buffer, const vk::Image Image, const uint32_t Width, const uint32_t Height, const uint32_t LayerCount) const
 {
-	vk::raii::CommandBuffer commandBuffer = BeginSingleTimeCommands();
+	const vk::raii::CommandBuffer CommandBuffer = BeginSingleTimeCommands();
 
-	vk::BufferImageCopy region{
+	const vk::BufferImageCopy Region{
 		.bufferOffset = 0,
 		.bufferRowLength = 0,
 		.bufferImageHeight = 0,
@@ -404,9 +407,9 @@ void BMDevice::CopyBufferToImage(
 		.imageExtent = vk::Extent3D{Width, Height, 1},
 	};
 
-	commandBuffer.copyBufferToImage(Buffer, Image, vk::ImageLayout::eTransferDstOptimal, region);
+	CommandBuffer.copyBufferToImage(Buffer, Image, vk::ImageLayout::eTransferDstOptimal, Region);
 
-	EndSingleTimeCommands(commandBuffer);
+	EndSingleTimeCommands(CommandBuffer);
 }
 
 void BMDevice::CreateImageWithInfo(
@@ -417,14 +420,14 @@ void BMDevice::CreateImageWithInfo(
 {
 	Image = Device_.createImage(ImageInfo);
 
-	vk::MemoryRequirements memRequirements = Image.getMemoryRequirements();
+	const vk::MemoryRequirements MemRequirements = Image.getMemoryRequirements();
 
-	vk::MemoryAllocateInfo allocInfo{
-		.allocationSize = memRequirements.size,
-		.memoryTypeIndex = FindMemoryType(memRequirements.memoryTypeBits, Properties),
+	const vk::MemoryAllocateInfo AllocInfo{
+		.allocationSize = MemRequirements.size,
+		.memoryTypeIndex = FindMemoryType(MemRequirements.memoryTypeBits, Properties),
 	};
 
-	ImageMemory = Device_.allocateMemory(allocInfo);
+	ImageMemory = Device_.allocateMemory(AllocInfo);
 
 	Image.bindMemory(*ImageMemory, 0);
 }

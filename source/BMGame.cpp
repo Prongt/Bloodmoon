@@ -16,8 +16,8 @@ namespace BloodMoon
 
     void BMGame::CreatePipelineLayout()
     {
-        vk::PipelineLayoutCreateInfo pipelineLayoutInfo{};
-        PipelineLayout = Device.GetDevice().createPipelineLayout(pipelineLayoutInfo);
+        vk::PipelineLayoutCreateInfo PipelineLayoutInfo{};
+        PipelineLayout = Device.GetDevice().createPipelineLayout(PipelineLayoutInfo);
     }
 
     void BMGame::CreatePipeline()
@@ -34,13 +34,13 @@ namespace BloodMoon
 
     void BMGame::CreateCommandBuffers()
     {
-        vk::CommandBufferAllocateInfo allocateInfo{
+        const vk::CommandBufferAllocateInfo AllocateInfo{
             .commandPool = *Device.GetCommandPool(),
             .level = vk::CommandBufferLevel::ePrimary,
             .commandBufferCount = static_cast<uint32_t>(SwapChain->ImageCount()),
         };
 
-        CommandBuffers = Device.GetDevice().allocateCommandBuffers(allocateInfo);
+        CommandBuffers = Device.GetDevice().allocateCommandBuffers(AllocateInfo);
     }
     void BMGame::FreeCommandBuffers()
     {
@@ -50,37 +50,37 @@ namespace BloodMoon
     void BMGame::DrawFrame()
     {
         uint32_t ImageIndex;
-        VkResult Result = SwapChain->AcquireNextImage(&ImageIndex);
-        
-        if (Result == VK_ERROR_OUT_OF_DATE_KHR)
+        vk::Result Result = SwapChain->AcquireNextImage(&ImageIndex);
+
+        if (Result == vk::Result::eErrorOutOfDateKHR)
         {
             RecreateSwapChain();
             return;
         }
-        
-        if (Result != VK_SUCCESS && Result != VK_SUBOPTIMAL_KHR)
+
+        if (Result != vk::Result::eSuccess && Result != vk::Result::eSuboptimalKHR)
         {
             throw std::runtime_error("failed to acquire swap chain image!");
         }
-        
+
         RecordCommandBuffer(ImageIndex);
         Result = SwapChain->SubmitCommandBuffers(&*CommandBuffers[ImageIndex], &ImageIndex);
-        
-        if (Result == VK_ERROR_OUT_OF_DATE_KHR || Result == VK_SUBOPTIMAL_KHR || Window.WasWindowResized())
+
+        if (Result == vk::Result::eErrorOutOfDateKHR || Result == vk::Result::eSuboptimalKHR || Window.WasWindowResized())
         {
-            Window.SetWindowResized();
+            Window.ResetWindowResized();
             RecreateSwapChain();
             return;
         }
-        
-        if (Result != VK_SUCCESS && Result != VK_SUBOPTIMAL_KHR)
+
+        if (Result != vk::Result::eSuccess && Result != vk::Result::eSuboptimalKHR)
         {
             throw std::runtime_error("failed to present swap chain image!");
         }
     }
     void BMGame::RecreateSwapChain()
     {
-        VkExtent2D Extent = Window.GetExtent();
+        vk::Extent2D Extent = Window.GetExtent();
         while (Extent.width == 0 || Extent.height == 0)
         {
             Extent = Window.GetExtent();
@@ -105,13 +105,13 @@ namespace BloodMoon
         CreatePipeline();
     }
     
-    void BMGame::RecordCommandBuffer(uint32_t ImageIndex)
+    void BMGame::RecordCommandBuffer(const uint32_t ImageIndex)
     {
-        vk::CommandBufferBeginInfo beginInfo{};
+        constexpr vk::CommandBufferBeginInfo BeginInfo{};
             
-        CommandBuffers[ImageIndex].begin(beginInfo);
+        CommandBuffers[ImageIndex].begin(BeginInfo);
             
-        vk::RenderPassBeginInfo renderPassInfo{
+        vk::RenderPassBeginInfo RenderPassInfo{
             .renderPass = SwapChain->GetRenderPass(),
             .framebuffer = SwapChain->GetFrameBuffer(ImageIndex),
             .renderArea = vk::Rect2D{
@@ -120,13 +120,13 @@ namespace BloodMoon
             },
         };
             
-        std::array<vk::ClearValue, 2> clearValues{};
-        clearValues[0].color = vk::ClearColorValue{0.1f, 0.1f, 0.1f, 1.0f};
-        clearValues[1].depthStencil = vk::ClearDepthStencilValue{.depth = 1.0f, .stencil = 0};
-        renderPassInfo.clearValueCount = static_cast<uint32_t>(clearValues.size());
-        renderPassInfo.pClearValues = clearValues.data();
+        std::array<vk::ClearValue, 2> ClearValues{};
+        ClearValues[0].color = vk::ClearColorValue{0.1f, 0.1f, 0.1f, 1.0f};
+        ClearValues[1].depthStencil = vk::ClearDepthStencilValue{.depth = 1.0f, .stencil = 0};
+        RenderPassInfo.clearValueCount = static_cast<uint32_t>(ClearValues.size());
+        RenderPassInfo.pClearValues = ClearValues.data();
             
-        CommandBuffers[ImageIndex].beginRenderPass(renderPassInfo, vk::SubpassContents::eInline);
+        CommandBuffers[ImageIndex].beginRenderPass(RenderPassInfo, vk::SubpassContents::eInline);
         
         vk::Viewport Viewport{};
         Viewport.x = 0.0f;
@@ -171,9 +171,9 @@ namespace BloodMoon
     void BMGame::LoadModels()
     {
         std::vector<BMModel::Vertex> Vertices {
-            {{0.0f, -0.5f}, {1.0f, 0.0f, 0.0f}},
-            {{0.5f, 0.5f}, {0.0f, 1.0f, 0.0f}},
-            {{-0.5f, 0.5f}, {0.0f, 0.0f, 1.0f}},
+            {.Position = {0.0f, -0.5f}, .Colour = {1.0f, 0.0f, 0.0f}},
+            {.Position = {0.5f, 0.5f}, .Colour = {0.0f, 1.0f, 0.0f}},
+            {.Position = {-0.5f, 0.5f}, .Colour = {0.0f, 0.0f, 1.0f}},
         };
         
         Model = std::make_unique<BMModel>(Device, Vertices);
