@@ -1,7 +1,11 @@
 #include "BMGame.h"
 
 #include <array>
+#include <chrono>
+#include <cstring>
 #include <stdexcept>
+
+#include <glm/gtc/matrix_transform.hpp>
 
 
 namespace BloodMoon
@@ -16,7 +20,23 @@ namespace BloodMoon
 
     void BMGame::CreatePipelineLayout()
     {
-        vk::PipelineLayoutCreateInfo PipelineLayoutInfo{};
+        constexpr vk::DescriptorSetLayoutBinding UboLayoutBinding{
+            .binding = 0,
+            .descriptorType = vk::DescriptorType::eUniformBuffer,
+            .descriptorCount = 1,
+            .stageFlags = vk::ShaderStageFlagBits::eVertex,
+        };
+
+        const vk::DescriptorSetLayoutCreateInfo LayoutInfo{
+            .bindingCount = 1,
+            .pBindings = &UboLayoutBinding,
+        };
+        DescriptorSetLayout = Device.GetDevice().createDescriptorSetLayout(LayoutInfo);
+
+        const vk::PipelineLayoutCreateInfo PipelineLayoutInfo{
+            .setLayoutCount = 1,
+            .pSetLayouts = &*DescriptorSetLayout,
+        };
         PipelineLayout = Device.GetDevice().createPipelineLayout(PipelineLayoutInfo);
     }
 
@@ -63,6 +83,7 @@ namespace BloodMoon
             throw std::runtime_error("failed to acquire swap chain image!");
         }
 
+        UpdateUniformBuffer(ImageIndex);
         RecordCommandBuffer(ImageIndex);
         Result = SwapChain->SubmitCommandBuffers(&*CommandBuffers[ImageIndex], &ImageIndex);
 
@@ -103,6 +124,95 @@ namespace BloodMoon
             }
         }
         CreatePipeline();
+        CreateUniformBuffers();
+        CreateDescriptorSets();
+    }
+
+    void BMGame::CreateUniformBuffers()
+    {
+        const size_t Count = SwapChain->ImageCount();
+        
+        UniformBuffers.clear();
+        UniformBuffers.reserve(Count);
+        UniformBuffersMapped.resize(Count);
+        UniformBuffersMemory.clear();
+        UniformBuffersMemory.reserve(Count);
+
+        for (size_t I = 0; I < Count; I++)
+        {
+            constexpr vk::DeviceSize BufferSize = sizeof(UniformBufferObject);
+            vk::raii::Buffer Buffer = nullptr;
+            vk::raii::DeviceMemory BufferMemory = nullptr;
+            Device.CreateBuffer(
+                BufferSize,
+                vk::BufferUsageFlagBits::eUniformBuffer,
+                vk::MemoryPropertyFlagBits::eHostVisible | vk::MemoryPropertyFlagBits::eHostCoherent,
+                Buffer,
+                BufferMemory);
+            UniformBuffersMapped[I] = BufferMemory.mapMemory(0, BufferSize);
+            UniformBuffers.push_back(std::move(Buffer));
+            UniformBuffersMemory.push_back(std::move(BufferMemory));
+        }
+    }
+
+    void BMGame::CreateDescriptorSets()
+    {
+        DescriptorSets.clear();
+        DescriptorPool = nullptr;
+
+        const size_t Count = SwapChain->ImageCount();
+
+        const vk::DescriptorPoolSize PoolSize{
+            .type = vk::DescriptorType::eUniformBuffer,
+            .descriptorCount = static_cast<uint32_t>(Count),
+        };
+        const vk::DescriptorPoolCreateInfo PoolInfo{
+            .flags = vk::DescriptorPoolCreateFlagBits::eFreeDescriptorSet,
+            .maxSets = static_cast<uint32_t>(Count),
+            .poolSizeCount = 1,
+            .pPoolSizes = &PoolSize,
+        };
+        DescriptorPool = Device.GetDevice().createDescriptorPool(PoolInfo);
+
+        const std::vector<vk::DescriptorSetLayout> Layouts(Count, *DescriptorSetLayout);
+        const vk::DescriptorSetAllocateInfo AllocInfo{
+            .descriptorPool = *DescriptorPool,
+            .descriptorSetCount = static_cast<uint32_t>(Count),
+            .pSetLayouts = Layouts.data(),
+        };
+        DescriptorSets = Device.GetDevice().allocateDescriptorSets(AllocInfo);
+
+        for (size_t I = 0; I < Count; I++)
+        {
+            const vk::DescriptorBufferInfo BufferInfo{
+                .buffer = *UniformBuffers[I],
+                .offset = 0,
+                .range = sizeof(UniformBufferObject),
+            };
+            const vk::WriteDescriptorSet DescriptorWrite{
+                .dstSet = *DescriptorSets[I],
+                .dstBinding = 0,
+                .dstArrayElement = 0,
+                .descriptorCount = 1,
+                .descriptorType = vk::DescriptorType::eUniformBuffer,
+                .pBufferInfo = &BufferInfo,
+            };
+            Device.GetDevice().updateDescriptorSets(DescriptorWrite, {});
+        }
+    }
+
+    void BMGame::UpdateUniformBuffer(const uint32_t ImageIndex)
+    {
+        static auto StartTime = std::chrono::high_resolution_clock::now();
+        const auto CurrentTime = std::chrono::high_resolution_clock::now();
+        const float Time = std::chrono::duration<float>(CurrentTime - StartTime).count();
+
+        UniformBufferObject Ubo{};
+        Ubo.Model = glm::rotate(glm::mat4(1.0f), Time * glm::radians(90.0f), glm::vec3(0.0f, 0.0f, 1.0f));
+        Ubo.View = glm::lookAt(glm::vec3(2.0f, 2.0f, 2.0f), glm::vec3(0.0f, 0.0f, 0.0f), glm::vec3(0.0f, 0.0f, 1.0f));
+        Ubo.Proj = glm::perspective(glm::radians(45.0f), SwapChain->ExtentAspectRatio(), 0.1f, 10.0f);
+
+        std::memcpy(UniformBuffersMapped[ImageIndex], &Ubo, sizeof(Ubo));
     }
     
     void BMGame::RecordCommandBuffer(const uint32_t ImageIndex)
@@ -130,9 +240,9 @@ namespace BloodMoon
         
         vk::Viewport Viewport{};
         Viewport.x = 0.0f;
-        Viewport.y = 0.0f;
+        Viewport.y = static_cast<float>(SwapChain->GetSwapChainExtent().height);
         Viewport.width = static_cast<float>(SwapChain->GetSwapChainExtent().width);
-        Viewport.height = static_cast<float>(SwapChain->GetSwapChainExtent().height);
+        Viewport.height = -static_cast<float>(SwapChain->GetSwapChainExtent().height);
         Viewport.minDepth = 0.0f;
         Viewport.maxDepth = 1.0f;
         const vk::Rect2D Scissor{.offset = { .x = 0, .y = 0}, .extent = SwapChain->GetSwapChainExtent()};
@@ -142,6 +252,9 @@ namespace BloodMoon
         
             
         Pipeline->Bind(*CommandBuffers[ImageIndex]);
+        CommandBuffers[ImageIndex].bindDescriptorSets(
+            vk::PipelineBindPoint::eGraphics, *PipelineLayout, 0,
+            *DescriptorSets[ImageIndex], {});
         Model->Bind(*CommandBuffers[ImageIndex]);
         Model->Draw(*CommandBuffers[ImageIndex]);
             

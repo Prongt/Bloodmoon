@@ -8,6 +8,13 @@
 
 namespace BloodMoon
 {
+    struct UniformBufferObject
+    {
+        glm::mat4 Model;
+        glm::mat4 View;
+        glm::mat4 Proj;
+    };
+
     class BMGame
     {
     public:
@@ -30,16 +37,25 @@ namespace BloodMoon
         void CreatePipeline();
         void CreateCommandBuffers();
         void FreeCommandBuffers();
+        void CreateUniformBuffers();
+        void CreateDescriptorSets();
+        void UpdateUniformBuffer(uint32_t ImageIndex);
         void DrawFrame();
         void RecreateSwapChain();
         void RecordCommandBuffer(uint32_t ImageIndex);
-        
+
         BMWindow Window{WIDTH, HEIGHT, "BloodMoon"};
         BMDevice Device{Window};
         std::unique_ptr<BMSwapChain> SwapChain;
+        vk::raii::DescriptorSetLayout DescriptorSetLayout = nullptr;
         vk::raii::PipelineLayout PipelineLayout = nullptr;
         std::unique_ptr<BMPipeline> Pipeline;
         std::vector<vk::raii::CommandBuffer> CommandBuffers;
         std::unique_ptr<BMModel> Model;
+        std::vector<vk::raii::Buffer> UniformBuffers;
+        std::vector<vk::raii::DeviceMemory> UniformBuffersMemory;
+        std::vector<void*> UniformBuffersMapped;
+        vk::raii::DescriptorPool DescriptorPool = nullptr;
+        std::vector<vk::raii::DescriptorSet> DescriptorSets;
     };
 }
