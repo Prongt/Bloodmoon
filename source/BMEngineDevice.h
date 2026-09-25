@@ -1,10 +1,7 @@
 #pragma once
 
+#include "BMPCH.h"
 #include "BMWindow.h"
-
-// std lib headers
-#include <vector>
-#include <vulkan/vulkan_raii.hpp>
 
 namespace BloodMoon {
 

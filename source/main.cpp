@@ -1,7 +1,5 @@
 #include "BMGame.h"
 #include <cstdlib>
-#include <iostream>
-#include <stdexcept>
 
 int main() {
     BloodMoon::BMGame Game{};

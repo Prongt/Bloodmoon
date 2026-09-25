@@ -1,13 +1,5 @@
 #include "BMGame.h"
 
-#include <array>
-#include <chrono>
-#include <cstring>
-#include <stdexcept>
-
-#include <glm/gtc/matrix_transform.hpp>
-
-
 namespace BloodMoon
 {
     BMGame::BMGame()

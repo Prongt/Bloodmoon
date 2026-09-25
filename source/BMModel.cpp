@@ -1,7 +1,5 @@
 #include "BMModel.h"
 
-#include <stdexcept>
-
 namespace BloodMoon
 {
 	std::vector<vk::VertexInputBindingDescription> BMModel::Vertex::GetBindingDescriptions()

@@ -1,6 +1,6 @@
 #pragma once
-#include <memory>
-#include <chrono>
+
+#include "BMPCH.h"
 
 #include "BMModel.h"
 #include "BMWindow.h"

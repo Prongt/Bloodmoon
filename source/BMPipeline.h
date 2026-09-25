@@ -1,7 +1,6 @@
 #pragma once
-#include <string>
-#include <vector>
 
+#include "BMPCH.h"
 #include "BMEngineDevice.h"
 
 namespace BloodMoon

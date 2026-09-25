@@ -1,11 +1,5 @@
 #include "BMSwapChain.h"
 
-// std
-#include <array>
-#include <iostream>
-#include <limits>
-#include <stdexcept>
-
 namespace BloodMoon
 {
 	BMSwapChain::BMSwapChain(BMDevice& Device, vk::Extent2D WindowExtent)

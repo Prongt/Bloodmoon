@@ -33,6 +33,12 @@ FetchContent_Declare(
     GIT_TAG 1.0.3
 )
 FetchContent_MakeAvailable(glm)
+FetchContent_Declare(
+    stb
+    GIT_REPOSITORY https://github.com/nothings/stb.git
+    GIT_TAG 2c980bb59875b0d32144a71867fbdebb2f77cd20
+)
+FetchContent_MakeAvailable(stb)
 
 file(GLOB_RECURSE BLOODMOON_SOURCES CONFIGURE_DEPENDS
     "${CMAKE_CURRENT_SOURCE_DIR}/source/*.h"
@@ -46,6 +52,7 @@ target_include_directories(bloodmoon
         source
         ${glfw_INCLUDE_DIRS}
         ${glm_SOURCE_DIR}
+        ${stb_SOURCE_DIR}
 )
 
 target_compile_options(bloodmoon PRIVATE
@@ -58,6 +65,10 @@ target_compile_options(bloodmoon PRIVATE
 )
 
 target_compile_definitions(bloodmoon PRIVATE VULKAN_HPP_NO_STRUCT_CONSTRUCTORS)
+
+target_precompile_headers(bloodmoon PRIVATE
+    "${CMAKE_CURRENT_SOURCE_DIR}/source/BMPCH.h"
+)
 
 # macOS-specific: suppress unused command line argument warning
 if(APPLE)

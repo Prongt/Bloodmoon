@@ -1,7 +1,5 @@
 #include "BMWindow.h"
 
-#include <stdexcept>
-
 namespace BloodMoon
 {
     BMWindow::BMWindow(uint32_t Width, uint32_t Height, const std::string& Title)

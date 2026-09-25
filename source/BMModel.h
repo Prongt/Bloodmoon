@@ -1,10 +1,7 @@
 #pragma once
-#include "BMEngineDevice.h"
 
-#define GLM_FORCE_RADIANS
-#define GLM_FORCE_DEPTH_ZERO_TO_ONE
-#define GLM_FORCE_DEFAULT_ALIGNED_GENTYPES
-#include <glm/glm.hpp>
+#include "BMPCH.h"
+#include "BMEngineDevice.h"
 
 namespace BloodMoon
 {
