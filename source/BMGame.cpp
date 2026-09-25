@@ -102,15 +102,16 @@ namespace BloodMoon
     
     void BMGame::CreateDescriptorPool()
     {
+        const uint32_t SetCount = static_cast<uint32_t>(SwapChain->ImageCount());
         vk::DescriptorPoolSize PoolSize{
-            .type = vk::DescriptorType::eUniformBuffer, 
-            .descriptorCount = SwapChain->MAX_FRAMES_IN_FLIGHT
+            .type = vk::DescriptorType::eUniformBuffer,
+            .descriptorCount = SetCount
         };
 
         const vk::DescriptorPoolCreateInfo PoolInfo{
-            .flags = vk::DescriptorPoolCreateFlagBits::eFreeDescriptorSet, 
-            .maxSets = SwapChain->MAX_FRAMES_IN_FLIGHT, 
-            .poolSizeCount = 1, 
+            .flags = vk::DescriptorPoolCreateFlagBits::eFreeDescriptorSet,
+            .maxSets = SetCount,
+            .poolSizeCount = 1,
             .pPoolSizes = &PoolSize
         };
         
@@ -178,15 +179,16 @@ namespace BloodMoon
     {
         DescriptorSets.clear();
         
-        const std::vector<vk::DescriptorSetLayout> Layouts(SwapChain->MAX_FRAMES_IN_FLIGHT, *DescriptorSetLayout);
+        const uint32_t SetCount = static_cast<uint32_t>(SwapChain->ImageCount());
+        const std::vector<vk::DescriptorSetLayout> Layouts(SetCount, *DescriptorSetLayout);
         const vk::DescriptorSetAllocateInfo AllocInfo{
             .descriptorPool = *DescriptorPool,
-            .descriptorSetCount = SwapChain->MAX_FRAMES_IN_FLIGHT,
+            .descriptorSetCount = SetCount,
             .pSetLayouts = Layouts.data(),
         };
         DescriptorSets = Device.GetDevice().allocateDescriptorSets(AllocInfo);
 
-        for (uint32_t I = 0; I < SwapChain->MAX_FRAMES_IN_FLIGHT; I++)
+        for (uint32_t I = 0; I < SetCount; I++)
         {
             const vk::DescriptorBufferInfo BufferInfo{
                 .buffer = *UniformBuffers[I],
