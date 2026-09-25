@@ -10,7 +10,7 @@ namespace BloodMoon
 	class BMSwapChain
 	{
 	public:
-		static constexpr size_t MaxFramesInFlight = 2;
+		static constexpr uint32_t MAX_FRAMES_IN_FLIGHT = 2;
 
 		BMSwapChain(BMDevice& Device, vk::Extent2D WindowExtent);
 		BMSwapChain(BMDevice& Device, vk::Extent2D WindowExtent, std::unique_ptr<BMSwapChain> Previous);
@@ -36,8 +36,8 @@ namespace BloodMoon
 		}
 		vk::Format FindDepthFormat() const;
 
-		vk::Result AcquireNextImage(uint32_t* ImageIndex);
-		vk::Result SubmitCommandBuffers(const vk::CommandBuffer* Buffers, uint32_t* ImageIndex);
+		vk::Result AcquireNextImage(uint32_t* FrameIndex);
+		vk::Result SubmitCommandBuffers(const vk::CommandBuffer* Buffers, uint32_t* FrameIndex);
 
 	private:
 		void Init();
@@ -77,6 +77,6 @@ namespace BloodMoon
 		std::vector<vk::raii::Semaphore> RenderFinishedSemaphores;
 		std::vector<vk::raii::Fence> InFlightFences;
 		std::vector<vk::Fence> ImagesInFlight;
-		size_t CurrentFrame = 0;
+		uint32_t CurrentFrame = 0;
 	};
 }

@@ -30,7 +30,7 @@ namespace BloodMoon
 		CreateSyncObjects();
 	}
 
-	vk::Result BMSwapChain::AcquireNextImage(uint32_t* ImageIndex)
+	vk::Result BMSwapChain::AcquireNextImage(uint32_t* FrameIndex)
 	{
 		(void)Device.GetDevice().waitForFences(*InFlightFences[CurrentFrame], VK_TRUE, std::numeric_limits<uint64_t>::max());
 
@@ -39,21 +39,21 @@ namespace BloodMoon
 			*ImageAvailableSemaphores[CurrentFrame],
 			nullptr);
 
-		*ImageIndex = Index;
+		*FrameIndex = Index;
 
 		// Wait until the previous frame using this image is done before recording into its command buffer.
-		if (ImagesInFlight[*ImageIndex] != nullptr)
+		if (ImagesInFlight[*FrameIndex] != nullptr)
 		{
-			(void)Device.GetDevice().waitForFences(ImagesInFlight[*ImageIndex], VK_TRUE, std::numeric_limits<uint64_t>::max());
+			(void)Device.GetDevice().waitForFences(ImagesInFlight[*FrameIndex], VK_TRUE, std::numeric_limits<uint64_t>::max());
 		}
 
 		return Result;
 	}
 
 	vk::Result BMSwapChain::SubmitCommandBuffers(
-		const vk::CommandBuffer* Buffers, uint32_t* ImageIndex)
+		const vk::CommandBuffer* Buffers, uint32_t* FrameIndex)
 	{
-		ImagesInFlight[*ImageIndex] = *InFlightFences[CurrentFrame];
+		ImagesInFlight[*FrameIndex] = *InFlightFences[CurrentFrame];
 
 		constexpr vk::PipelineStageFlags WaitStages = vk::PipelineStageFlagBits::eColorAttachmentOutput;
 		const vk::SubmitInfo SubmitInfo{
@@ -63,7 +63,7 @@ namespace BloodMoon
 			.commandBufferCount = 1,
 			.pCommandBuffers = Buffers,
 			.signalSemaphoreCount = 1,
-			.pSignalSemaphores = &*RenderFinishedSemaphores[*ImageIndex],
+			.pSignalSemaphores = &*RenderFinishedSemaphores[*FrameIndex],
 		};
 
 		Device.GetDevice().resetFences(*InFlightFences[CurrentFrame]);
@@ -71,15 +71,15 @@ namespace BloodMoon
 
 		const vk::PresentInfoKHR PresentInfo{
 			.waitSemaphoreCount = 1,
-			.pWaitSemaphores = &*RenderFinishedSemaphores[*ImageIndex],
+			.pWaitSemaphores = &*RenderFinishedSemaphores[*FrameIndex],
 			.swapchainCount = 1,
 			.pSwapchains = &*SwapChain,
-			.pImageIndices = ImageIndex,
+			.pImageIndices = FrameIndex,
 		};
 
 		const auto Result = Device.PresentQueue().presentKHR(PresentInfo);
 
-		CurrentFrame = (CurrentFrame + 1) % MaxFramesInFlight;
+		CurrentFrame = (CurrentFrame + 1) % MAX_FRAMES_IN_FLIGHT;
 
 		return Result;
 	}
@@ -141,7 +141,7 @@ namespace BloodMoon
 	void BMSwapChain::CreateImageViews()
 	{
 		SwapChainImageViews.reserve(SwapChainImages.size());
-		for (size_t I = 0; I < SwapChainImages.size(); I++)
+		for (uint32_t I = 0; I < SwapChainImages.size(); I++)
 		{
 			const vk::ImageViewCreateInfo ViewInfo{
 				.image = SwapChainImages[I],
@@ -225,7 +225,7 @@ namespace BloodMoon
 	void BMSwapChain::CreateFramebuffers()
 	{
 		SwapChainFramebuffers.reserve(ImageCount());
-		for (size_t I = 0; I < ImageCount(); I++)
+		for (uint32_t I = 0; I < ImageCount(); I++)
 		{
 			const std::array<vk::ImageView, 2> Attachments = {*SwapChainImageViews[I], *DepthImageViews[I]};
 
@@ -251,7 +251,7 @@ namespace BloodMoon
 		DepthImageMemories.reserve(ImageCount());
 		DepthImageViews.reserve(ImageCount());
 
-		for (size_t I = 0; I < ImageCount(); I++)
+		for (uint32_t I = 0; I < ImageCount(); I++)
 		{
 			const vk::ImageCreateInfo ImageInfo{
 				.imageType = vk::ImageType::e2D,
@@ -294,9 +294,9 @@ namespace BloodMoon
 
 	void BMSwapChain::CreateSyncObjects()
 	{
-		ImageAvailableSemaphores.reserve(MaxFramesInFlight);
+		ImageAvailableSemaphores.reserve(MAX_FRAMES_IN_FLIGHT);
 		RenderFinishedSemaphores.reserve(ImageCount());
-		InFlightFences.reserve(MaxFramesInFlight);
+		InFlightFences.reserve(MAX_FRAMES_IN_FLIGHT);
 		ImagesInFlight.resize(ImageCount(), nullptr);
 
 		constexpr vk::SemaphoreCreateInfo SemaphoreInfo{};
@@ -304,13 +304,13 @@ namespace BloodMoon
 			.flags = vk::FenceCreateFlagBits::eSignaled,
 		};
 
-		for (size_t I = 0; I < MaxFramesInFlight; I++)
+		for (uint32_t I = 0; I < MAX_FRAMES_IN_FLIGHT; I++)
 		{
 			ImageAvailableSemaphores.emplace_back(Device.GetDevice().createSemaphore(SemaphoreInfo));
 			InFlightFences.emplace_back(Device.GetDevice().createFence(FenceInfo));
 		}
 
-		for (size_t I = 0; I < ImageCount(); I++)
+		for (uint32_t I = 0; I < ImageCount(); I++)
 		{
 			RenderFinishedSemaphores.emplace_back(Device.GetDevice().createSemaphore(SemaphoreInfo));
 		}

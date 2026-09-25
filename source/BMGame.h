@@ -1,5 +1,6 @@
 #pragma once
 #include <memory>
+#include <chrono>
 
 #include "BMModel.h"
 #include "BMWindow.h"
@@ -39,10 +40,11 @@ namespace BloodMoon
         void FreeCommandBuffers();
         void CreateUniformBuffers();
         void CreateDescriptorSets();
-        void UpdateUniformBuffer(uint32_t ImageIndex);
+        void UpdateUniformBuffer(uint32_t FrameIndex);
         void DrawFrame();
+        void CreateDescriptorPool();
         void RecreateSwapChain();
-        void RecordCommandBuffer(uint32_t ImageIndex);
+        void RecordCommandBuffer(uint32_t FrameIndex);
 
         BMWindow Window{WIDTH, HEIGHT, "BloodMoon"};
         BMDevice Device{Window};

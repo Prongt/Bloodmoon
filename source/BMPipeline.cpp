@@ -123,8 +123,8 @@ namespace BloodMoon
 		ConfigInfo.RasterizationInfo.rasterizerDiscardEnable = VK_FALSE;
 		ConfigInfo.RasterizationInfo.polygonMode = vk::PolygonMode::eFill;
 		ConfigInfo.RasterizationInfo.lineWidth = 1.0f;
-		ConfigInfo.RasterizationInfo.cullMode = vk::CullModeFlagBits::eNone;
-		ConfigInfo.RasterizationInfo.frontFace = vk::FrontFace::eClockwise;
+		ConfigInfo.RasterizationInfo.cullMode = vk::CullModeFlagBits::eBack;
+		ConfigInfo.RasterizationInfo.frontFace = vk::FrontFace::eCounterClockwise;
 		ConfigInfo.RasterizationInfo.depthBiasEnable = VK_FALSE;
 		ConfigInfo.RasterizationInfo.depthBiasConstantFactor = 0.0f;
 		ConfigInfo.RasterizationInfo.depthBiasClamp = 0.0f;

@@ -69,8 +69,8 @@ namespace BloodMoon
 
     void BMGame::DrawFrame()
     {
-        uint32_t ImageIndex;
-        vk::Result Result = SwapChain->AcquireNextImage(&ImageIndex);
+        uint32_t FrameIndex;
+        vk::Result Result = SwapChain->AcquireNextImage(&FrameIndex);
 
         if (Result == vk::Result::eErrorOutOfDateKHR)
         {
@@ -83,9 +83,9 @@ namespace BloodMoon
             throw std::runtime_error("failed to acquire swap chain image!");
         }
 
-        UpdateUniformBuffer(ImageIndex);
-        RecordCommandBuffer(ImageIndex);
-        Result = SwapChain->SubmitCommandBuffers(&*CommandBuffers[ImageIndex], &ImageIndex);
+        UpdateUniformBuffer(FrameIndex);
+        RecordCommandBuffer(FrameIndex);
+        Result = SwapChain->SubmitCommandBuffers(&*CommandBuffers[FrameIndex], &FrameIndex);
 
         if (Result == vk::Result::eErrorOutOfDateKHR || Result == vk::Result::eSuboptimalKHR || Window.WasWindowResized())
         {
@@ -99,6 +99,24 @@ namespace BloodMoon
             throw std::runtime_error("failed to present swap chain image!");
         }
     }
+    
+    void BMGame::CreateDescriptorPool()
+    {
+        vk::DescriptorPoolSize PoolSize{
+            .type = vk::DescriptorType::eUniformBuffer, 
+            .descriptorCount = SwapChain->MAX_FRAMES_IN_FLIGHT
+        };
+
+        const vk::DescriptorPoolCreateInfo PoolInfo{
+            .flags = vk::DescriptorPoolCreateFlagBits::eFreeDescriptorSet, 
+            .maxSets = SwapChain->MAX_FRAMES_IN_FLIGHT, 
+            .poolSizeCount = 1, 
+            .pPoolSizes = &PoolSize
+        };
+        
+        DescriptorPool = vk::raii::DescriptorPool(Device.GetDevice(), PoolInfo);
+    }
+    
     void BMGame::RecreateSwapChain()
     {
         vk::Extent2D Extent = Window.GetExtent();
@@ -125,6 +143,7 @@ namespace BloodMoon
         }
         CreatePipeline();
         CreateUniformBuffers();
+        CreateDescriptorPool();
         CreateDescriptorSets();
     }
 
@@ -158,31 +177,16 @@ namespace BloodMoon
     void BMGame::CreateDescriptorSets()
     {
         DescriptorSets.clear();
-        DescriptorPool = nullptr;
-
-        const size_t Count = SwapChain->ImageCount();
-
-        const vk::DescriptorPoolSize PoolSize{
-            .type = vk::DescriptorType::eUniformBuffer,
-            .descriptorCount = static_cast<uint32_t>(Count),
-        };
-        const vk::DescriptorPoolCreateInfo PoolInfo{
-            .flags = vk::DescriptorPoolCreateFlagBits::eFreeDescriptorSet,
-            .maxSets = static_cast<uint32_t>(Count),
-            .poolSizeCount = 1,
-            .pPoolSizes = &PoolSize,
-        };
-        DescriptorPool = Device.GetDevice().createDescriptorPool(PoolInfo);
-
-        const std::vector<vk::DescriptorSetLayout> Layouts(Count, *DescriptorSetLayout);
+        
+        const std::vector<vk::DescriptorSetLayout> Layouts(SwapChain->MAX_FRAMES_IN_FLIGHT, *DescriptorSetLayout);
         const vk::DescriptorSetAllocateInfo AllocInfo{
             .descriptorPool = *DescriptorPool,
-            .descriptorSetCount = static_cast<uint32_t>(Count),
+            .descriptorSetCount = SwapChain->MAX_FRAMES_IN_FLIGHT,
             .pSetLayouts = Layouts.data(),
         };
         DescriptorSets = Device.GetDevice().allocateDescriptorSets(AllocInfo);
 
-        for (size_t I = 0; I < Count; I++)
+        for (uint32_t I = 0; I < SwapChain->MAX_FRAMES_IN_FLIGHT; I++)
         {
             const vk::DescriptorBufferInfo BufferInfo{
                 .buffer = *UniformBuffers[I],
@@ -201,29 +205,29 @@ namespace BloodMoon
         }
     }
 
-    void BMGame::UpdateUniformBuffer(const uint32_t ImageIndex)
+    void BMGame::UpdateUniformBuffer(const uint32_t FrameIndex)
     {
         static auto StartTime = std::chrono::high_resolution_clock::now();
         const auto CurrentTime = std::chrono::high_resolution_clock::now();
         const float Time = std::chrono::duration<float>(CurrentTime - StartTime).count();
-
+        
         UniformBufferObject Ubo{};
         Ubo.Model = glm::rotate(glm::mat4(1.0f), Time * glm::radians(90.0f), glm::vec3(0.0f, 0.0f, 1.0f));
         Ubo.View = glm::lookAt(glm::vec3(2.0f, 2.0f, 2.0f), glm::vec3(0.0f, 0.0f, 0.0f), glm::vec3(0.0f, 0.0f, 1.0f));
         Ubo.Proj = glm::perspective(glm::radians(45.0f), SwapChain->ExtentAspectRatio(), 0.1f, 10.0f);
 
-        std::memcpy(UniformBuffersMapped[ImageIndex], &Ubo, sizeof(Ubo));
+        std::memcpy(UniformBuffersMapped[FrameIndex], &Ubo, sizeof(Ubo));
     }
     
-    void BMGame::RecordCommandBuffer(const uint32_t ImageIndex)
+    void BMGame::RecordCommandBuffer(const uint32_t FrameIndex)
     {
         constexpr vk::CommandBufferBeginInfo BeginInfo{};
             
-        CommandBuffers[ImageIndex].begin(BeginInfo);
+        CommandBuffers[FrameIndex].begin(BeginInfo);
             
         vk::RenderPassBeginInfo RenderPassInfo{
             .renderPass = SwapChain->GetRenderPass(),
-            .framebuffer = SwapChain->GetFrameBuffer(ImageIndex),
+            .framebuffer = SwapChain->GetFrameBuffer(FrameIndex),
             .renderArea = vk::Rect2D{
                 .offset = vk::Offset2D{0, 0},
                 .extent = SwapChain->GetSwapChainExtent(),
@@ -236,7 +240,7 @@ namespace BloodMoon
         RenderPassInfo.clearValueCount = static_cast<uint32_t>(ClearValues.size());
         RenderPassInfo.pClearValues = ClearValues.data();
             
-        CommandBuffers[ImageIndex].beginRenderPass(RenderPassInfo, vk::SubpassContents::eInline);
+        CommandBuffers[FrameIndex].beginRenderPass(RenderPassInfo, vk::SubpassContents::eInline);
         
         vk::Viewport Viewport{};
         Viewport.x = 0.0f;
@@ -247,19 +251,23 @@ namespace BloodMoon
         Viewport.maxDepth = 1.0f;
         const vk::Rect2D Scissor{.offset = { .x = 0, .y = 0}, .extent = SwapChain->GetSwapChainExtent()};
         
-        CommandBuffers[ImageIndex].setViewport(0, Viewport);
-        CommandBuffers[ImageIndex].setScissor(0, Scissor);
+        CommandBuffers[FrameIndex].setViewport(0, Viewport);
+        CommandBuffers[FrameIndex].setScissor(0, Scissor);
         
             
-        Pipeline->Bind(*CommandBuffers[ImageIndex]);
-        CommandBuffers[ImageIndex].bindDescriptorSets(
-            vk::PipelineBindPoint::eGraphics, *PipelineLayout, 0,
-            *DescriptorSets[ImageIndex], {});
-        Model->Bind(*CommandBuffers[ImageIndex]);
-        Model->Draw(*CommandBuffers[ImageIndex]);
+        Pipeline->Bind(*CommandBuffers[FrameIndex]);
+        CommandBuffers[FrameIndex].bindDescriptorSets(
+            vk::PipelineBindPoint::eGraphics, 
+            *PipelineLayout, 
+            0,
+            *DescriptorSets[FrameIndex], 
+{}
+        );
+        Model->Bind(*CommandBuffers[FrameIndex]);
+        Model->Draw(*CommandBuffers[FrameIndex]);
             
-        CommandBuffers[ImageIndex].endRenderPass();
-        CommandBuffers[ImageIndex].end();
+        CommandBuffers[FrameIndex].endRenderPass();
+        CommandBuffers[FrameIndex].end();
     }
 
     void BMGame::Run()
@@ -284,9 +292,12 @@ namespace BloodMoon
     void BMGame::LoadModels()
     {
         std::vector<BMModel::Vertex> Vertices {
-            {.Position = {0.0f, -0.5f}, .Colour = {1.0f, 0.0f, 0.0f}},
-            {.Position = {0.5f, 0.5f}, .Colour = {0.0f, 1.0f, 0.0f}},
-            {.Position = {-0.5f, 0.5f}, .Colour = {0.0f, 0.0f, 1.0f}},
+            {.Position = {-0.5f, -0.5f}, .Colour = {1.0f, 0.0f, 0.0f}},
+            {.Position = {0.5f, -0.5f}, .Colour = {0.0f, 1.0f, 0.0f}},
+            {.Position = {0.5f, 0.5f}, .Colour = {0.0f, 0.0f, 1.0f}},
+            {.Position = {-0.5f, -0.5f}, .Colour = {1.0f, 0.0f, 0.0f}},
+            {.Position = {0.5f, 0.5f}, .Colour = {0.0f, 0.0f, 1.0f}},
+            {.Position = {-0.5f, 0.5f}, .Colour = {1.0f, 1.0f, 0.0f}},
         };
         
         Model = std::make_unique<BMModel>(Device, Vertices);
