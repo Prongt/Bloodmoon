@@ -21,7 +21,7 @@ namespace BloodMoon
     public:
         static constexpr uint32_t WIDTH = 1280;
         static constexpr uint32_t HEIGHT = 720;
-
+        
         BMGame();
         ~BMGame() = default;
 
@@ -45,7 +45,9 @@ namespace BloodMoon
         void CreateDescriptorPool();
         void RecreateSwapChain();
         void RecordCommandBuffer(uint32_t FrameIndex);
-
+        std::pair<vk::raii::Image, vk::raii::DeviceMemory> CreateImage(uint32_t TextureWidth, uint32_t TextureHeight, vk::Format Format, vk::ImageTiling Tiling, vk::ImageUsageFlags Usage, vk::MemoryPropertyFlags PropertyFlags) const;
+        void CreateTextureImage();
+        
         BMWindow Window{WIDTH, HEIGHT, "BloodMoon"};
         BMDevice Device{Window};
         std::unique_ptr<BMSwapChain> SwapChain;

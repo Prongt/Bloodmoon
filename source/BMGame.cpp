@@ -1,5 +1,12 @@
 #include "BMGame.h"
 
+#define STB_IMAGE_IMPLEMENTATION
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wsign-conversion"
+#pragma clang diagnostic ignored "-Wimplicit-int-conversion"
+#include <stb_image.h>
+#pragma clang diagnostic pop
+
 namespace BloodMoon
 {
     BMGame::BMGame()
@@ -8,6 +15,7 @@ namespace BloodMoon
         CreatePipelineLayout();
         RecreateSwapChain();
         CreateCommandBuffers();
+        CreateTextureImage();
     }
 
     void BMGame::CreatePipelineLayout()
@@ -204,11 +212,12 @@ namespace BloodMoon
         static auto StartTime = std::chrono::high_resolution_clock::now();
         const auto CurrentTime = std::chrono::high_resolution_clock::now();
         const float Time = std::chrono::duration<float>(CurrentTime - StartTime).count();
-        
-        UniformBufferObject Ubo{};
-        Ubo.Model = glm::rotate(glm::mat4(1.0f), Time * glm::radians(90.0f), glm::vec3(0.0f, 0.0f, 1.0f));
-        Ubo.View = glm::lookAt(glm::vec3(2.0f, 2.0f, 2.0f), glm::vec3(0.0f, 0.0f, 0.0f), glm::vec3(0.0f, 0.0f, 1.0f));
-        Ubo.Proj = glm::perspective(glm::radians(45.0f), SwapChain->ExtentAspectRatio(), 0.1f, 10.0f);
+
+        const UniformBufferObject Ubo{
+            .Model = glm::rotate(glm::mat4(1.0f), Time * glm::radians(90.0f), glm::vec3(0.0f, 0.0f, 1.0f)),
+            .View = glm::lookAt(glm::vec3(2.0f, 2.0f, 2.0f), glm::vec3(0.0f, 0.0f, 0.0f), glm::vec3(0.0f, 0.0f, 1.0f)),
+            .Proj = glm::perspective(glm::radians(45.0f), SwapChain->ExtentAspectRatio(), 0.1f, 10.0f)
+        };
 
         std::memcpy(UniformBuffersMapped[FrameIndex], &Ubo, sizeof(Ubo));
     }
@@ -223,7 +232,7 @@ namespace BloodMoon
             .renderPass = SwapChain->GetRenderPass(),
             .framebuffer = SwapChain->GetFrameBuffer(FrameIndex),
             .renderArea = vk::Rect2D{
-                .offset = vk::Offset2D{0, 0},
+                .offset = vk::Offset2D{.x = 0, .y = 0},
                 .extent = SwapChain->GetSwapChainExtent(),
             },
         };
@@ -235,14 +244,15 @@ namespace BloodMoon
         RenderPassInfo.pClearValues = ClearValues.data();
             
         CommandBuffers[FrameIndex].beginRenderPass(RenderPassInfo, vk::SubpassContents::eInline);
-        
-        vk::Viewport Viewport{};
-        Viewport.x = 0.0f;
-        Viewport.y = static_cast<float>(SwapChain->GetSwapChainExtent().height);
-        Viewport.width = static_cast<float>(SwapChain->GetSwapChainExtent().width);
-        Viewport.height = -static_cast<float>(SwapChain->GetSwapChainExtent().height);
-        Viewport.minDepth = 0.0f;
-        Viewport.maxDepth = 1.0f;
+
+        const vk::Viewport Viewport{
+            .x = 0.0f,
+            .y = static_cast<float>(SwapChain->GetSwapChainExtent().height),
+            .width = static_cast<float>(SwapChain->GetSwapChainExtent().width),
+            .height = -static_cast<float>(SwapChain->GetSwapChainExtent().height),
+            .minDepth = 0.0f,
+            .maxDepth = 1.0f
+        };
         const vk::Rect2D Scissor{.offset = { .x = 0, .y = 0}, .extent = SwapChain->GetSwapChainExtent()};
         
         CommandBuffers[FrameIndex].setViewport(0, Viewport);
@@ -262,6 +272,77 @@ namespace BloodMoon
             
         CommandBuffers[FrameIndex].endRenderPass();
         CommandBuffers[FrameIndex].end();
+    }
+
+    std::pair<vk::raii::Image, vk::raii::DeviceMemory> BMGame::CreateImage(
+        const uint32_t TextureWidth, 
+        const uint32_t TextureHeight, 
+        const vk::Format Format, 
+        const vk::ImageTiling Tiling, 
+        const vk::ImageUsageFlags Usage, 
+        const vk::MemoryPropertyFlags PropertyFlags) const
+    {
+        const vk::ImageCreateInfo ImageInfo = {
+            .imageType = vk::ImageType::e2D,
+            .format = Format,
+            .extent = {
+                .width = static_cast<uint32_t>(TextureWidth), 
+                .height = static_cast<uint32_t>(TextureHeight), 
+                .depth = 1
+            },
+            .mipLevels = 1,
+            .arrayLayers = 1,
+            .samples = vk::SampleCountFlagBits::e1,
+            .tiling = Tiling,
+            .usage = Usage,
+            .sharingMode = vk::SharingMode::eExclusive,
+            .initialLayout = vk::ImageLayout::eUndefined,
+        };
+        vk::raii::Image TextureImage = vk::raii::Image(Device.GetDevice(), ImageInfo);
+        const vk::MemoryRequirements MemoryRequirements = TextureImage.getMemoryRequirements();
+        const vk::MemoryAllocateInfo MemoryAllocateInfo = {
+            .allocationSize = MemoryRequirements.size,
+            .memoryTypeIndex = Device.FindMemoryType(MemoryRequirements.memoryTypeBits, PropertyFlags),
+        };
+        vk::raii::DeviceMemory ImageMemory = vk::raii::DeviceMemory(Device.GetDevice(), MemoryAllocateInfo);
+        TextureImage.bindMemory(ImageMemory, 0);
+        
+        return {std::move(TextureImage), std::move(ImageMemory)};
+    }
+    void BMGame::CreateTextureImage()
+    {
+        int TextureWidth, TextureHeight, TextureChannels;
+        stbi_uc* Pixels = stbi_load("textures/Statue.jpg", &TextureWidth, &TextureHeight, &TextureChannels, STBI_rgb_alpha);
+        if (!Pixels)
+        {
+            throw std::runtime_error("failed to load texture image");
+        }
+
+        const vk::DeviceSize ImageSize = static_cast<uint64_t>(TextureWidth * TextureHeight * 4);
+        constexpr vk::Flags<vk::MemoryPropertyFlagBits> MemoryProperties = vk::MemoryPropertyFlagBits::eHostVisible | vk::MemoryPropertyFlagBits::eHostCoherent;
+        vk::raii::Buffer Buffer = nullptr;
+        vk::raii::DeviceMemory BufferMemory = nullptr;
+        Device.CreateBuffer(
+            ImageSize, 
+            vk::BufferUsageFlagBits::eTransferSrc, 
+            MemoryProperties, 
+            Buffer, 
+            BufferMemory);
+        
+        void* Data = BufferMemory.mapMemory(0, ImageSize);
+        memcpy(Data, Pixels, ImageSize);
+        
+        stbi_image_free(Pixels);
+
+        vk::raii::Image TextureImage = nullptr;
+        vk::raii::DeviceMemory TextureImageMemory = nullptr;
+        std::tie(TextureImage, TextureImageMemory) = CreateImage(
+            static_cast<uint32_t>(TextureWidth), 
+            static_cast<uint32_t>(TextureHeight), 
+            vk::Format::eR8G8B8A8Srgb, 
+            vk::ImageTiling::eOptimal, 
+            vk::ImageUsageFlagBits::eTransferDst | vk::ImageUsageFlagBits::eSampled,
+            MemoryProperties);
     }
 
     void BMGame::Run()
