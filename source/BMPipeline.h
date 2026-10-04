@@ -21,12 +21,10 @@ namespace BloodMoon
 		vk::PipelineMultisampleStateCreateInfo MultisampleInfo;
 		vk::PipelineColorBlendAttachmentState ColorBlendAttachment;
 		vk::PipelineColorBlendStateCreateInfo ColorBlendInfo;
-		vk::PipelineDepthStencilStateCreateInfo DepthStencilInfo;
 		std::vector<vk::DynamicState> DynamicStateEnables;
 		vk::PipelineDynamicStateCreateInfo DynamicStateInfo;
 		vk::PipelineLayout PipelineLayout = nullptr;
-		vk::RenderPass RenderPass = nullptr;
-		uint32_t Subpass = 0;
+		vk::Format ColorAttachmentFormat = vk::Format::eUndefined;
 	};
 	
 	class BMPipeline

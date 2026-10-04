@@ -12,6 +12,10 @@
 
 #define GLFW_INCLUDE_VULKAN
 #include <GLFW/glfw3.h>
+
+// Return eErrorOutOfDateKHR from acquireNextImage/presentKHR as a result value
+// instead of throwing, so the frame loop can check for it explicitly.
+#define VULKAN_HPP_HANDLE_ERROR_OUT_OF_DATE_AS_SUCCESS
 #include <vulkan/vulkan_raii.hpp>
 
 #define GLM_FORCE_RADIANS

@@ -47,16 +47,6 @@ file(GLOB_RECURSE BLOODMOON_SOURCES CONFIGURE_DEPENDS
 
 add_executable(bloodmoon ${BLOODMOON_SOURCES})
 
-# stb_image is header-only; its implementation is compiled in exactly one TU
-# (source/BMStbImage.cpp, via STB_IMAGE_IMPLEMENTATION). That TU must skip the
-# precompiled header: BMPCH.h already includes stb_image.h, so its include
-# guard would suppress the implementation. Warnings are disabled for the file
-# to keep -Werror from failing on third-party code.
-set_source_files_properties(${CMAKE_CURRENT_SOURCE_DIR}/source/BMStbImage.cpp PROPERTIES
-    SKIP_PRECOMPILE_HEADERS ON
-    COMPILE_OPTIONS "-w"
-)
-
 target_include_directories(bloodmoon
     PRIVATE
         source
@@ -156,3 +146,15 @@ add_custom_target(CopyShaders ALL
 )
 add_dependencies(CopyShaders BloodmoonShaders)
 add_dependencies(bloodmoon CopyShaders)
+
+# Copy textures next to the executable, mirroring CopyShaders, so the runtime
+# relative path "textures/Statue.jpg" resolves regardless of the working
+# directory the binary is launched from.
+add_custom_target(CopyTextures ALL
+    COMMAND ${CMAKE_COMMAND} -E copy_directory
+        ${CMAKE_CURRENT_SOURCE_DIR}/textures
+        $<TARGET_FILE_DIR:bloodmoon>/textures
+    COMMENT "Copying textures next to executable"
+    VERBATIM
+)
+add_dependencies(bloodmoon CopyTextures)

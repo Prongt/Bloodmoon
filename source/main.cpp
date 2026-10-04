@@ -8,9 +8,9 @@ int main() {
     {
         Game.Run();
     }
-    catch (const std::exception& e)
+    catch (const std::exception& E)
     {
-        std::cerr << e.what() << std::endl;
+        std::cerr << E.what() << std::endl;
         return EXIT_FAILURE;
     }
     

@@ -26,12 +26,18 @@ registration. Module map:
 
 ```
 source/main.cpp        int main(); constructs BloodMoon::BMGame and runs it
-source/BMGame.{h,cpp}  Top-level engine loop (Run/DrawFrame), owns the pipeline
+source/BMGame.{h,cpp}  Top-level engine loop (Run/DrawFrame/RecordCommandBuffer),
+                        per-frame-in-flight sync objects, command buffers,
+                        uniform buffers and descriptor sets, texture image
+                        handling (CreateTextureImage/TransitionImageLayout)
 source/BMWindow.{h,cpp}        GLFW window + surface creation
-source/BMEngineDevice.{h,cpp} Vulkan instance/physical/logical device, queues,
-                              command pool, buffer/image helpers (class is BMDevice)
-source/BMSwapChain.{h,cpp}    Swapchain, image views, render pass, framebuffers
-source/BMPipeline.{h,cpp}     Graphics pipeline wrapper
+source/BMEngineDevice.{h,cpp} Vulkan instance/physical/logical device, single
+                              graphics+present queue, command pool, buffer
+                              helpers (class is BMDevice)
+source/BMSwapChain.{h,cpp}    Swapchain and image views only (dynamic rendering
+                              — no render pass, framebuffers, or depth resources)
+source/BMPipeline.{h,cpp}     Graphics pipeline wrapper (vk::PipelineRenderingCreateInfo)
+source/BMModel.{h,cpp}        Mesh class: vertex + index buffers with staging uploads
 ```
 
 All types live in the `namespace BloodMoon`. Vulkan types and calls are used

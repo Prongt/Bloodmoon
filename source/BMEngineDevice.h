@@ -11,14 +11,6 @@ struct SwapChainSupportDetails {
 	std::vector<vk::PresentModeKHR> PresentModes;
 };
 
-struct QueueFamilyIndices {
-	uint32_t GraphicsFamily = 0;
-	uint32_t PresentFamily = 0;
-	bool GraphicsFamilyHasValue = false;
-	bool PresentFamilyHasValue = false;
-	bool IsComplete() const { return GraphicsFamilyHasValue && PresentFamilyHasValue; }
-};
-
 class BMDevice {
 public:
 #ifdef NDEBUG
@@ -39,14 +31,10 @@ public:
 	vk::raii::CommandPool const &GetCommandPool() const { return CommandPool; }
 	vk::raii::Device const &GetDevice() const { return Device_; }
 	vk::raii::SurfaceKHR const &Surface() const { return Surface_; }
-	vk::raii::Queue const &GraphicsQueue() const { return GraphicsQueue_; }
-	vk::raii::Queue const &PresentQueue() const { return PresentQueue_; }
+	vk::raii::Queue const &Queue() const { return Queue_; }
 
 	SwapChainSupportDetails GetSwapChainSupport() const { return QuerySwapChainSupport(PhysicalDevice); }
 	uint32_t FindMemoryType(uint32_t TypeFilter, vk::MemoryPropertyFlags Properties) const;
-	QueueFamilyIndices FindPhysicalQueueFamilies() const { return FindQueueFamilies(PhysicalDevice); }
-	vk::Format FindSupportedFormat(
-		const std::vector<vk::Format> &Candidates, vk::ImageTiling Tiling, vk::FormatFeatureFlags Features) const;
 
 	// Buffer Helper Functions
 
@@ -59,14 +47,6 @@ public:
 	vk::raii::CommandBuffer BeginSingleTimeCommands() const;
 	void EndSingleTimeCommands(const vk::raii::CommandBuffer &CommandBuffer) const;
 	void CopyBuffer(vk::Buffer SrcBuffer, vk::Buffer DstBuffer, vk::DeviceSize Size) const;
-	void CopyBufferToImage(
-		vk::Buffer Buffer, vk::Image Image, uint32_t Width, uint32_t Height, uint32_t LayerCount) const;
-
-	void CreateImageWithInfo(
-		const vk::ImageCreateInfo &ImageInfo,
-		vk::MemoryPropertyFlags Properties,
-		vk::raii::Image &Image,
-		vk::raii::DeviceMemory &ImageMemory) const;
 
 	vk::PhysicalDeviceProperties DeviceProperties;
 
@@ -82,7 +62,7 @@ private:
 	bool IsDeviceSuitable(vk::raii::PhysicalDevice const &Device) const;
 	std::vector<const char *> GetRequiredExtensions() const;
 	bool CheckValidationLayerSupport() const;
-	QueueFamilyIndices FindQueueFamilies(vk::raii::PhysicalDevice const &Device) const;
+	uint32_t FindQueueFamilies(vk::raii::PhysicalDevice const &Device) const;
 	void PopulateDebugMessengerCreateInfo(vk::DebugUtilsMessengerCreateInfoEXT &CreateInfo);
 	void CheckGlfwRequiredInstanceExtensions() const;
 	bool CheckDeviceExtensionSupport(vk::raii::PhysicalDevice const &Device) const;
@@ -96,8 +76,8 @@ private:
 	vk::raii::PhysicalDevice PhysicalDevice = nullptr;
 	vk::raii::Device Device_ = nullptr;
 	vk::raii::CommandPool CommandPool = nullptr;
-	vk::raii::Queue GraphicsQueue_ = nullptr;
-	vk::raii::Queue PresentQueue_ = nullptr;
+	uint32_t QueueIndex = ~0u;
+	vk::raii::Queue Queue_ = nullptr;
 
 	const std::vector<const char *> ValidationLayers = {"VK_LAYER_KHRONOS_validation"};
 	const std::vector<const char *> DeviceExtensions = {VK_KHR_SWAPCHAIN_EXTENSION_NAME};

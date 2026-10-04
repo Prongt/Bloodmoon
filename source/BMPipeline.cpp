@@ -42,7 +42,7 @@ namespace BloodMoon
 	void BMPipeline::CreateGraphicsPipeline(const PipelineConfigInfo& ConfigInfo, const std::string& VertexShaderPath, const std::string& FragmentShaderPath)
 	{
 		assert(ConfigInfo.PipelineLayout != nullptr);
-		assert(ConfigInfo.RenderPass != nullptr);
+		assert(ConfigInfo.ColorAttachmentFormat != vk::Format::eUndefined);
 		const std::vector<char> VertexShader = ReadFile(VertexShaderPath);
 		const std::vector<char> FragmentShader = ReadFile(FragmentShaderPath);
 	
@@ -72,24 +72,29 @@ namespace BloodMoon
 		};
 		
 
-		const vk::GraphicsPipelineCreateInfo PipelineInfo{
-			.stageCount = 2,
-			.pStages = ShaderStages,
-			.pVertexInputState = &VertexInputInfo,
-			.pInputAssemblyState = &ConfigInfo.InputAssemblyInfo,
-			.pViewportState = &ConfigInfo.ViewportStateInfo,
-			.pRasterizationState = &ConfigInfo.RasterizationInfo,
-			.pMultisampleState = &ConfigInfo.MultisampleInfo,
-			.pDepthStencilState = &ConfigInfo.DepthStencilInfo,
-			.pColorBlendState = &ConfigInfo.ColorBlendInfo,
-			.pDynamicState = &ConfigInfo.DynamicStateInfo,
-			.layout = ConfigInfo.PipelineLayout,
-			.renderPass = ConfigInfo.RenderPass,
-			.subpass = ConfigInfo.Subpass,
-			.basePipelineIndex = -1,
+		// Dynamic rendering: the pipeline is created against a color attachment
+		// format instead of a render pass.
+		const vk::StructureChain<vk::GraphicsPipelineCreateInfo, vk::PipelineRenderingCreateInfo> PipelineCreateInfoChain = {
+			{
+				.stageCount = 2,
+				.pStages = ShaderStages,
+				.pVertexInputState = &VertexInputInfo,
+				.pInputAssemblyState = &ConfigInfo.InputAssemblyInfo,
+				.pViewportState = &ConfigInfo.ViewportStateInfo,
+				.pRasterizationState = &ConfigInfo.RasterizationInfo,
+				.pMultisampleState = &ConfigInfo.MultisampleInfo,
+				.pColorBlendState = &ConfigInfo.ColorBlendInfo,
+				.pDynamicState = &ConfigInfo.DynamicStateInfo,
+				.layout = ConfigInfo.PipelineLayout,
+				.basePipelineIndex = -1,
+			},
+			{
+				.colorAttachmentCount = 1,
+				.pColorAttachmentFormats = &ConfigInfo.ColorAttachmentFormat,
+			},
 		};
-		
-		GraphicsPipeline = Device.GetDevice().createGraphicsPipeline(nullptr, PipelineInfo);
+
+		GraphicsPipeline = Device.GetDevice().createGraphicsPipeline(nullptr, PipelineCreateInfoChain.get<vk::GraphicsPipelineCreateInfo>());
 	}
 	
 	vk::raii::ShaderModule BMPipeline::CreateShaderModule(const std::vector<char>& ShaderCode)
@@ -155,17 +160,7 @@ namespace BloodMoon
 		ConfigInfo.ColorBlendInfo.blendConstants[1] = 0.0f;
 		ConfigInfo.ColorBlendInfo.blendConstants[2] = 0.0f;
 		ConfigInfo.ColorBlendInfo.blendConstants[3] = 0.0f;
- 
-		ConfigInfo.DepthStencilInfo.depthTestEnable = VK_TRUE;
-		ConfigInfo.DepthStencilInfo.depthWriteEnable = VK_TRUE;
-		ConfigInfo.DepthStencilInfo.depthCompareOp = vk::CompareOp::eLess;
-		ConfigInfo.DepthStencilInfo.depthBoundsTestEnable = VK_FALSE;
-		ConfigInfo.DepthStencilInfo.minDepthBounds = 0.0f;
-		ConfigInfo.DepthStencilInfo.maxDepthBounds = 1.0f;
-		ConfigInfo.DepthStencilInfo.stencilTestEnable = VK_FALSE;
-		ConfigInfo.DepthStencilInfo.front = {};
-		ConfigInfo.DepthStencilInfo.back = {};
-		
+
 		ConfigInfo.DynamicStateEnables = { vk::DynamicState::eViewport, vk::DynamicState::eScissor };
 		ConfigInfo.DynamicStateInfo.pDynamicStates = ConfigInfo.DynamicStateEnables.data();
 		ConfigInfo.DynamicStateInfo.dynamicStateCount = static_cast<uint32_t>(ConfigInfo.DynamicStateEnables.size());
