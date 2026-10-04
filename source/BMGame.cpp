@@ -448,13 +448,24 @@ namespace BloodMoon
             vk::ImageTiling::eOptimal,
             vk::ImageUsageFlagBits::eTransferDst | vk::ImageUsageFlagBits::eSampled,
             vk::MemoryPropertyFlagBits::eDeviceLocal);
+
+        const vk::raii::CommandBuffer CommandBuffer = Device.BeginSingleTimeCommands();
+        TransitionImageLayout(CommandBuffer, TextureImage, vk::ImageLayout::eUndefined, vk::ImageLayout::eTransferDstOptimal);
+        CopyBufferToImage(
+            CommandBuffer, 
+            StagingBuffer, 
+            TextureImage, 
+            static_cast<uint32_t>(TextureWidth), 
+            static_cast<uint32_t>(TextureHeight));
+        TransitionImageLayout(CommandBuffer, TextureImage, vk::ImageLayout::eTransferDstOptimal, vk::ImageLayout::eShaderReadOnlyOptimal);
+        Device.EndSingleTimeCommands(std::move(CommandBuffer));
     }
 
     void BMGame::TransitionImageLayout(
-        vk::raii::CommandBuffer &CommandBuffer,
+        const vk::raii::CommandBuffer &CommandBuffer,
         const vk::raii::Image &Image,
         const vk::ImageLayout OldLayout,
-        const vk::ImageLayout NewLayout) const
+        const vk::ImageLayout NewLayout)
     {
         vk::ImageMemoryBarrier Barrier{
             .oldLayout = OldLayout,
@@ -494,6 +505,33 @@ namespace BloodMoon
         }
 
         CommandBuffer.pipelineBarrier(SourceStage, DestinationStage, {}, {}, {}, Barrier);
+    }
+    void BMGame::CopyBufferToImage(
+        const vk::raii::CommandBuffer& CommandBuffer, 
+        const vk::raii::Buffer& Buffer, 
+        const vk::raii::Image& Image, 
+        const uint32_t Width, 
+        const uint32_t Height)
+    {
+        const vk::BufferImageCopy CopyRegion{
+            .bufferOffset = 0,
+            .bufferRowLength = 0,
+            .bufferImageHeight = 0,
+            .imageSubresource = {
+                .aspectMask = vk::ImageAspectFlagBits::eColor,
+                .mipLevel = 0,
+                .baseArrayLayer = 0,
+                .layerCount = 1,
+            },
+            .imageOffset = {0},
+            .imageExtent = {
+                .width = Width, 
+                .height = Height, 
+                .depth = 1
+            }
+        };
+        
+        CommandBuffer.copyBufferToImage(Buffer, Image, vk::ImageLayout::eTransferDstOptimal, CopyRegion);
     }
 
     void BMGame::Run()

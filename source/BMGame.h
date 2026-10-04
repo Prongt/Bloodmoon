@@ -59,7 +59,8 @@ namespace BloodMoon
             vk::PipelineStageFlags2 DstStageMask);
         std::pair<vk::raii::Image, vk::raii::DeviceMemory> CreateImage(uint32_t TextureWidth, uint32_t TextureHeight, vk::Format Format, vk::ImageTiling Tiling, vk::ImageUsageFlags Usage, vk::MemoryPropertyFlags PropertyFlags) const;
         void CreateTextureImage();
-        void TransitionImageLayout(vk::raii::CommandBuffer &CommandBuffer, const vk::raii::Image &Image, vk::ImageLayout OldLayout, vk::ImageLayout NewLayout) const;
+        static void TransitionImageLayout(const vk::raii::CommandBuffer& CommandBuffer, const vk::raii::Image &Image, vk::ImageLayout OldLayout, vk::ImageLayout NewLayout);
+        static void CopyBufferToImage(const vk::raii::CommandBuffer& CommandBuffer, const vk::raii::Buffer& Buffer, const vk::raii::Image& Image, const uint32_t Width, const uint32_t Height);
 
         BMWindow Window{WIDTH, HEIGHT, "BloodMoon"};
         BMDevice Device{Window};
