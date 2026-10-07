@@ -5,6 +5,8 @@
 #pragma clang diagnostic ignored "-Wsign-conversion"
 #pragma clang diagnostic ignored "-Wimplicit-int-conversion"
 #include <stb_image.h>
+
+#include "BMImage.h"
 #pragma clang diagnostic pop
 
 namespace BloodMoon
@@ -16,6 +18,7 @@ namespace BloodMoon
         CreatePipeline();
         CreateCommandBuffers();
         CreateTextureImage();
+        CreateTextureSampler();
         LoadModels();
         CreateUniformBuffers();
         CreateDescriptorPool();
@@ -25,16 +28,26 @@ namespace BloodMoon
 
     void BMGame::CreatePipelineLayout()
     {
-        constexpr vk::DescriptorSetLayoutBinding UboLayoutBinding{
-            .binding = 0,
-            .descriptorType = vk::DescriptorType::eUniformBuffer,
-            .descriptorCount = 1,
-            .stageFlags = vk::ShaderStageFlagBits::eVertex,
+        std::array<vk::DescriptorSetLayoutBinding, 2> Bindings{
+            {
+                {
+                    .binding = 0,
+                    .descriptorType = vk::DescriptorType::eUniformBuffer,
+                    .descriptorCount = 1,
+                    .stageFlags = vk::ShaderStageFlagBits::eVertex,
+                },
+                {
+                    .binding = 1,
+                    .descriptorType = vk::DescriptorType::eCombinedImageSampler,
+                    .descriptorCount = 1,
+                    .stageFlags = vk::ShaderStageFlagBits::eFragment,
+                }
+            }
         };
 
         const vk::DescriptorSetLayoutCreateInfo LayoutInfo{
-            .bindingCount = 1,
-            .pBindings = &UboLayoutBinding,
+            .bindingCount = static_cast<uint32_t>(Bindings.size()),
+            .pBindings = Bindings.data(),
         };
         DescriptorSetLayout = Device.GetDevice().createDescriptorSetLayout(LayoutInfo);
 
@@ -99,16 +112,22 @@ namespace BloodMoon
 
     void BMGame::CreateDescriptorPool()
     {
-        const vk::DescriptorPoolSize PoolSize{
-            .type = vk::DescriptorType::eUniformBuffer,
-            .descriptorCount = MAX_FRAMES_IN_FLIGHT,
-        };
+        std::array<vk::DescriptorPoolSize, 2> PoolSize{{
+        {
+                .type = vk::DescriptorType::eUniformBuffer,
+                .descriptorCount = MAX_FRAMES_IN_FLIGHT
+            },
+        {
+                .type = vk::DescriptorType::eCombinedImageSampler,
+                .descriptorCount = MAX_FRAMES_IN_FLIGHT
+            }
+        }};
 
         const vk::DescriptorPoolCreateInfo PoolInfo{
             .flags = vk::DescriptorPoolCreateFlagBits::eFreeDescriptorSet,
             .maxSets = MAX_FRAMES_IN_FLIGHT,
-            .poolSizeCount = 1,
-            .pPoolSizes = &PoolSize,
+            .poolSizeCount = static_cast<uint32_t>(PoolSize.size()),
+            .pPoolSizes = PoolSize.data(),
         };
 
         DescriptorPool = vk::raii::DescriptorPool(Device.GetDevice(), PoolInfo);
@@ -133,15 +152,32 @@ namespace BloodMoon
                 .offset = 0,
                 .range = sizeof(UniformBufferObject),
             };
-            const vk::WriteDescriptorSet DescriptorWrite{
-                .dstSet = *DescriptorSets[I],
-                .dstBinding = 0,
-                .dstArrayElement = 0,
-                .descriptorCount = 1,
-                .descriptorType = vk::DescriptorType::eUniformBuffer,
-                .pBufferInfo = &BufferInfo,
+            
+            const vk::DescriptorImageInfo ImageInfo{
+                .sampler = *TextureSampler,
+                .imageView = *TextureImageView,
+                .imageLayout = vk::ImageLayout::eShaderReadOnlyOptimal,
             };
-            Device.GetDevice().updateDescriptorSets(DescriptorWrite, {});
+            
+            std::array<vk::WriteDescriptorSet, 2> DescriptorWrites{{{
+                    .dstSet = *DescriptorSets[I],
+                    .dstBinding = 0,
+                    .dstArrayElement = 0,
+                    .descriptorCount = 1,
+                    .descriptorType = vk::DescriptorType::eUniformBuffer,
+                    .pBufferInfo = &BufferInfo,
+                },
+                {
+                    .dstSet = *DescriptorSets[I],
+                    .dstBinding = 1,
+                    .dstArrayElement = 0,
+                    .descriptorCount = 1,
+                    .descriptorType = vk::DescriptorType::eCombinedImageSampler,
+                    .pImageInfo = &ImageInfo,
+                }
+            }};
+            
+            Device.GetDevice().updateDescriptorSets(DescriptorWrites, {});
         }
     }
 
@@ -441,13 +477,14 @@ namespace BloodMoon
 
         stbi_image_free(Pixels);
 
+        constexpr vk::Format Format = vk::Format::eR8G8B8A8Srgb;
         std::tie(TextureImage, TextureImageMemory) = CreateImage(
-            static_cast<uint32_t>(TextureWidth),
-            static_cast<uint32_t>(TextureHeight),
-            vk::Format::eR8G8B8A8Srgb,
-            vk::ImageTiling::eOptimal,
-            vk::ImageUsageFlagBits::eTransferDst | vk::ImageUsageFlagBits::eSampled,
-            vk::MemoryPropertyFlagBits::eDeviceLocal);
+                                                           static_cast<uint32_t>(TextureWidth),
+                                                           static_cast<uint32_t>(TextureHeight),
+                                                           Format,
+                                                           vk::ImageTiling::eOptimal,
+                                                           vk::ImageUsageFlagBits::eTransferDst | vk::ImageUsageFlagBits::eSampled,
+                                                           vk::MemoryPropertyFlagBits::eDeviceLocal);
 
         const vk::raii::CommandBuffer CommandBuffer = Device.BeginSingleTimeCommands();
         TransitionImageLayout(CommandBuffer, TextureImage, vk::ImageLayout::eUndefined, vk::ImageLayout::eTransferDstOptimal);
@@ -459,11 +496,36 @@ namespace BloodMoon
             static_cast<uint32_t>(TextureHeight));
         TransitionImageLayout(CommandBuffer, TextureImage, vk::ImageLayout::eTransferDstOptimal, vk::ImageLayout::eShaderReadOnlyOptimal);
         Device.EndSingleTimeCommands(std::move(CommandBuffer));
+        
+        TextureImageView = BMImage::CreateImageView(Device, TextureImage, Format);
     }
-
+    
+    void BMGame::CreateTextureSampler()
+    {
+        const vk::PhysicalDeviceProperties PhysicalDeviceProperties = Device.DeviceProperties;
+        const vk::SamplerCreateInfo SamplerCreateInfo{
+            .magFilter = vk::Filter::eLinear,
+            .minFilter = vk::Filter::eLinear,
+            .mipmapMode = vk::SamplerMipmapMode::eLinear,
+            .addressModeU = vk::SamplerAddressMode::eRepeat,
+            .addressModeV = vk::SamplerAddressMode::eRepeat,
+            .addressModeW = vk::SamplerAddressMode::eRepeat,
+            .mipLodBias = 0.0f,
+            .anisotropyEnable = vk::True,
+            .maxAnisotropy = PhysicalDeviceProperties.limits.maxSamplerAnisotropy,
+            .compareEnable = vk::True,
+            .compareOp = vk::CompareOp::eAlways,
+            .minLod = 0.0f,
+            .maxLod = 0.0f,
+            .borderColor = vk::BorderColor::eIntOpaqueBlack,
+            .unnormalizedCoordinates = vk::False,
+        };
+        
+        TextureSampler = vk::raii::Sampler(Device.GetDevice(), SamplerCreateInfo);
+    }
     void BMGame::TransitionImageLayout(
-        const vk::raii::CommandBuffer &CommandBuffer,
-        const vk::raii::Image &Image,
+        const vk::raii::CommandBuffer& CommandBuffer, 
+        const vk::raii::Image& Image,
         const vk::ImageLayout OldLayout,
         const vk::ImageLayout NewLayout)
     {
@@ -506,6 +568,7 @@ namespace BloodMoon
 
         CommandBuffer.pipelineBarrier(SourceStage, DestinationStage, {}, {}, {}, Barrier);
     }
+
     void BMGame::CopyBufferToImage(
         const vk::raii::CommandBuffer& CommandBuffer, 
         const vk::raii::Buffer& Buffer, 
@@ -556,10 +619,10 @@ namespace BloodMoon
     void BMGame::LoadModels()
     {
         std::vector<BMModel::Vertex> Vertices {
-            {.Position = {-0.5f, -0.5f}, .Colour = {1.0f, 0.0f, 0.0f}},
-            {.Position = {0.5f, -0.5f}, .Colour = {0.0f, 1.0f, 0.0f}},
-            {.Position = {0.5f, 0.5f}, .Colour = {0.0f, 0.0f, 1.0f}},
-            {.Position = {-0.5f, 0.5f}, .Colour = {1.0f, 1.0f, 0.0f}},
+            {.Position = {-0.5f, -0.5f}, .Colour = {1.0f, 0.0f, 0.0f}, .TexCoord = {1.0f, 0.0f}},
+            {.Position = {0.5f, -0.5f}, .Colour = {0.0f, 1.0f, 0.0f}, .TexCoord = {0.0f, 0.0f}},
+            {.Position = {0.5f, 0.5f}, .Colour = {0.0f, 0.0f, 1.0f}, .TexCoord = {0.0f, 1.0f}},
+            {.Position = {-0.5f, 0.5f}, .Colour = {1.0f, 1.0f, 0.0f}, .TexCoord = {1.0f, 1.0f}},
         };
         const std::vector<uint16_t> Indices {0, 1, 2, 2, 3, 0};
 

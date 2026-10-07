@@ -12,6 +12,7 @@ namespace BloodMoon
 		{
 			glm::vec2 Position;
 			glm::vec3 Colour;
+			glm::vec2 TexCoord;
 			static std::vector<vk::VertexInputBindingDescription> GetBindingDescriptions();
 			static std::vector<vk::VertexInputAttributeDescription> GetAttributeDescriptions();
 		};

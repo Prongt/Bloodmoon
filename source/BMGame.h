@@ -21,7 +21,7 @@ namespace BloodMoon
     public:
         static constexpr uint32_t WIDTH = 1280;
         static constexpr uint32_t HEIGHT = 720;
-
+        
         BMGame();
         ~BMGame() = default;
 
@@ -59,6 +59,7 @@ namespace BloodMoon
             vk::PipelineStageFlags2 DstStageMask);
         std::pair<vk::raii::Image, vk::raii::DeviceMemory> CreateImage(uint32_t TextureWidth, uint32_t TextureHeight, vk::Format Format, vk::ImageTiling Tiling, vk::ImageUsageFlags Usage, vk::MemoryPropertyFlags PropertyFlags) const;
         void CreateTextureImage();
+        void CreateTextureSampler();
         static void TransitionImageLayout(const vk::raii::CommandBuffer& CommandBuffer, const vk::raii::Image &Image, vk::ImageLayout OldLayout, vk::ImageLayout NewLayout);
         static void CopyBufferToImage(const vk::raii::CommandBuffer& CommandBuffer, const vk::raii::Buffer& Buffer, const vk::raii::Image& Image, const uint32_t Width, const uint32_t Height);
 
@@ -72,6 +73,8 @@ namespace BloodMoon
 
         vk::raii::Image TextureImage = nullptr;
         vk::raii::DeviceMemory TextureImageMemory = nullptr;
+        vk::raii::ImageView TextureImageView = nullptr;
+        vk::raii::Sampler TextureSampler = nullptr;
 
         std::vector<vk::raii::CommandBuffer> CommandBuffers;
         std::vector<vk::raii::Buffer> UniformBuffers;

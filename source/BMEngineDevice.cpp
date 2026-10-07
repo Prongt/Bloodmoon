@@ -104,7 +104,7 @@ void BMDevice::CreateLogicalDevice() {
 	                   vk::PhysicalDeviceVulkan13Features,
 	                   vk::PhysicalDeviceExtendedDynamicStateFeaturesEXT>
 		FeatureChain = {
-			{},                                                    // vk::PhysicalDeviceFeatures2
+			{.features = {.samplerAnisotropy = true}},                                                    // vk::PhysicalDeviceFeatures2
 			{.shaderDrawParameters = true},                        // vk::PhysicalDeviceVulkan11Features
 			{.synchronization2 = true, .dynamicRendering = true},  // vk::PhysicalDeviceVulkan13Features
 			{.extendedDynamicState = true}                         // vk::PhysicalDeviceExtendedDynamicStateFeaturesEXT
@@ -162,6 +162,7 @@ bool BMDevice::IsDeviceSuitable(vk::raii::PhysicalDevice const &Device) const
 	                                          vk::PhysicalDeviceVulkan13Features,
 	                                          vk::PhysicalDeviceExtendedDynamicStateFeaturesEXT>();
 	const bool SupportsRequiredFeatures =
+		Features.get<vk::PhysicalDeviceFeatures2>().features.samplerAnisotropy &&
 		Features.get<vk::PhysicalDeviceVulkan11Features>().shaderDrawParameters &&
 		Features.get<vk::PhysicalDeviceVulkan13Features>().synchronization2 &&
 		Features.get<vk::PhysicalDeviceVulkan13Features>().dynamicRendering &&
