@@ -26,10 +26,14 @@ registration. Module map:
 
 ```
 source/main.cpp        int main(); constructs BloodMoon::BMGame and runs it
-source/BMGame.{h,cpp}  Top-level engine loop (Run/DrawFrame/RecordCommandBuffer),
+source/BMGame.{h,cpp}  Top-level engine loop (Run) only; owns window, device,
+                        and renderer by value
+source/BMRenderer.{h,cpp} All rendering logic (DrawFrame/RecordCommandBuffer),
                         per-frame-in-flight sync objects, command buffers,
-                        uniform buffers and descriptor sets, texture image
-                        handling (CreateTextureImage/TransitionImageLayout)
+                        uniform buffers and descriptor sets, pipeline/swapchain
+                        creation, texture image and sampler, model loading
+source/BMImage.{h,cpp} Static image helpers: CreateImageView/CreateImage/
+                        TransitionImageLayout/CopyBufferToImage
 source/BMWindow.{h,cpp}        GLFW window + surface creation
 source/BMEngineDevice.{h,cpp} Vulkan instance/physical/logical device, single
                               graphics+present queue, command pool, buffer
@@ -99,9 +103,10 @@ New code must be clean under these flags before it is considered done.
 - Engine modules are non-copyable: delete the copy ctor and copy assignment.
   `BMDevice` also deletes move. Follow the existing pattern for new owning
   types.
-- `BMGame` owns its pipeline via `std::unique_ptr<BMPipeline>`; window, device,
-  and swapchain are held by value as direct members. Constructor argument
-  order in `BMGame` is significant (members initialize in declaration order).
+- `BMGame` owns window, device, and renderer by value as direct members;
+  constructor argument order in `BMGame` is significant (members initialize in
+  declaration order). `BMRenderer` holds references to the device and window
+  and owns its pipeline/model/swapchain via `std::unique_ptr`.
 - Vulkan handles owned by a class are created in its constructor and
   destroyed in its destructor.
 
