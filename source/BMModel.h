@@ -10,9 +10,13 @@ namespace BloodMoon
 	public:
 		struct Vertex
 		{
-			glm::vec2 Position;
-			glm::vec3 Colour;
 			glm::vec2 TexCoord;
+			glm::vec3 Position;
+			glm::vec3 Colour;
+			
+			Vertex(const glm::vec3 Position, const glm::vec3 Colour, const glm::vec2 TexCoord)
+				: TexCoord(TexCoord), Position(Position), Colour(Colour){}
+			
 			static std::vector<vk::VertexInputBindingDescription> GetBindingDescriptions();
 			static std::vector<vk::VertexInputAttributeDescription> GetAttributeDescriptions();
 		};
