@@ -56,6 +56,8 @@ namespace BloodMoon
             vk::PipelineStageFlags2 DstStageMask) const;
         void CreateTextureImage();
         void CreateTextureSampler();
+        void CreateDepthResources();
+        vk::Format FindSupportedDepthFormat(const std::vector<vk::Format> &Formats, vk::ImageTiling Tiling, vk::FormatFeatureFlags Features) const;
 
         BMDevice &Device;
         BMWindow &Window;
@@ -69,6 +71,11 @@ namespace BloodMoon
         vk::raii::DeviceMemory TextureImageMemory = nullptr;
         vk::raii::ImageView TextureImageView = nullptr;
         vk::raii::Sampler TextureSampler = nullptr;
+        
+        vk::raii::Image DepthImage = nullptr;
+        vk::raii::DeviceMemory DepthImageMemory = nullptr;
+        vk::raii::ImageView DepthImageView = nullptr;
+        vk::Format DepthFormat = vk::Format::eUndefined;
 
         std::vector<vk::raii::CommandBuffer> CommandBuffers;
         std::vector<vk::raii::Buffer> UniformBuffers;

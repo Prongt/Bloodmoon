@@ -55,7 +55,19 @@ namespace BloodMoon
 		SwapChainImageViews.reserve(SwapChainImages.size());
 		for (const vk::Image Image : SwapChainImages)
 		{
-			SwapChainImageViews.emplace_back(BMImage::CreateImageView(Device, Image, SwapChainImageFormat));
+			const vk::ImageViewCreateInfo ViewInfo{
+				.image            = Image,
+				.viewType         = vk::ImageViewType::e2D,
+				.format           = SwapChainImageFormat,
+				.subresourceRange = {
+					.aspectMask = vk::ImageAspectFlagBits::eColor, 
+					.baseMipLevel = 0, 
+					.levelCount = 1, 
+					.baseArrayLayer = 0, 
+					.layerCount = 1
+				}
+			};
+			SwapChainImageViews.emplace_back(vk::raii::ImageView(Device.GetDevice(), ViewInfo));
 		}
 	}
 

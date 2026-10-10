@@ -25,6 +25,7 @@ namespace BloodMoon
 		vk::PipelineDynamicStateCreateInfo DynamicStateInfo;
 		vk::PipelineLayout PipelineLayout = nullptr;
 		vk::Format ColorAttachmentFormat = vk::Format::eUndefined;
+		vk::Format DepthAttachmentFormat = vk::Format::eUndefined;
 	};
 	
 	class BMPipeline

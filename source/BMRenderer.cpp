@@ -16,6 +16,7 @@ namespace BloodMoon
     {
         CreatePipelineLayout();
         CreateSwapChain();
+        CreateDepthResources();
         CreatePipeline();
         CreateCommandBuffers();
         CreateTextureImage();
@@ -72,6 +73,7 @@ namespace BloodMoon
         PipelineConfigInfo PipelineConfig{};
         BMPipeline::DefaultPipelineConfigInfo(PipelineConfig);
         PipelineConfig.ColorAttachmentFormat = SwapChain->GetSwapChainImageFormat();
+        PipelineConfig.DepthAttachmentFormat = DepthFormat;
         PipelineConfig.PipelineLayout = *PipelineLayout;
         Pipeline = std::make_unique<BMPipeline>(Device, PipelineConfig, "shaders/SimpleShader.vert.spv", "shaders/SimpleShader.frag.spv");
     }
@@ -299,6 +301,7 @@ namespace BloodMoon
         Device.GetDevice().waitIdle();
 
         SwapChain = std::make_unique<BMSwapChain>(Device, Extent);
+        CreateDepthResources();
     }
 
     void BMRenderer::TransitionSwapChainImage(
@@ -343,9 +346,7 @@ namespace BloodMoon
 
         constexpr vk::CommandBufferBeginInfo BeginInfo{};
         CommandBuffer.begin(BeginInfo);
-
-        // Before starting rendering, transition the swap chain image to
-        // eColorAttachmentOptimal.
+        
         TransitionSwapChainImage(
             CommandBuffer,
             ImageIndex,
@@ -356,8 +357,32 @@ namespace BloodMoon
             vk::PipelineStageFlagBits2::eColorAttachmentOutput,
             vk::PipelineStageFlagBits2::eColorAttachmentOutput);
 
-        vk::ClearValue ClearColour{};
-        ClearColour.color = vk::ClearColorValue{0.0f, 0.0f, 0.0f, 1.0f};
+        const vk::ImageMemoryBarrier2 DepthBarrier{
+            .srcStageMask = vk::PipelineStageFlagBits2::eEarlyFragmentTests | vk::PipelineStageFlagBits2::eLateFragmentTests,
+            .srcAccessMask = vk::AccessFlagBits2::eDepthStencilAttachmentWrite,
+            .dstStageMask = vk::PipelineStageFlagBits2::eEarlyFragmentTests | vk::PipelineStageFlagBits2::eLateFragmentTests,
+            .dstAccessMask = vk::AccessFlagBits2::eDepthStencilAttachmentWrite | vk::AccessFlagBits2::eDepthStencilAttachmentRead,
+            .oldLayout = vk::ImageLayout::eUndefined,
+            .newLayout = vk::ImageLayout::eDepthAttachmentOptimal,
+            .srcQueueFamilyIndex = vk::QueueFamilyIgnored,
+            .dstQueueFamilyIndex = vk::QueueFamilyIgnored,
+            .image = *DepthImage,
+            .subresourceRange = vk::ImageSubresourceRange{
+                .aspectMask = vk::ImageAspectFlagBits::eDepth,
+                .baseMipLevel = 0,
+                .levelCount = 1,
+                .baseArrayLayer = 0,
+                .layerCount = 1,
+            },
+        };
+        const vk::DependencyInfo DepthDependencyInfo{
+            .dependencyFlags = {},
+            .imageMemoryBarrierCount = 1,
+            .pImageMemoryBarriers = &DepthBarrier,
+        };
+        CommandBuffer.pipelineBarrier2(DepthDependencyInfo);
+
+        vk::ClearValue ClearColour{{0.0f, 0.0f, 0.0f, 1.0f}};
         const vk::RenderingAttachmentInfo ColourAttachment{
             .imageView = SwapChain->GetImageView(ImageIndex),
             .imageLayout = vk::ImageLayout::eColorAttachmentOptimal,
@@ -365,6 +390,16 @@ namespace BloodMoon
             .storeOp = vk::AttachmentStoreOp::eStore,
             .clearValue = ClearColour,
         };
+        
+        vk::ClearValue ClearDepth{{.depth = 1.0f, .stencil = 0}};
+        const vk::RenderingAttachmentInfo DepthAttachment{
+            .imageView = *DepthImageView,
+            .imageLayout = vk::ImageLayout::eDepthAttachmentOptimal,
+            .loadOp = vk::AttachmentLoadOp::eClear,
+            .storeOp = vk::AttachmentStoreOp::eDontCare,
+            .clearValue = ClearDepth,
+        };
+        
         const vk::RenderingInfo RenderingInfo{
             .renderArea = vk::Rect2D{
                 .offset = vk::Offset2D{.x = 0, .y = 0},
@@ -373,6 +408,7 @@ namespace BloodMoon
             .layerCount = 1,
             .colorAttachmentCount = 1,
             .pColorAttachments = &ColourAttachment,
+            .pDepthAttachment = &DepthAttachment,
         };
         CommandBuffer.beginRendering(RenderingInfo);
 
@@ -453,17 +489,17 @@ namespace BloodMoon
                                                            vk::MemoryPropertyFlagBits::eDeviceLocal);
 
         const vk::raii::CommandBuffer CommandBuffer = Device.BeginSingleTimeCommands();
-        BMImage::TransitionImageLayout(CommandBuffer, TextureImage, vk::ImageLayout::eUndefined, vk::ImageLayout::eTransferDstOptimal);
+        BMImage::TransitionImageLayout(CommandBuffer, TextureImage, vk::ImageLayout::eUndefined, vk::ImageLayout::eTransferDstOptimal, vk::ImageAspectFlagBits::eColor);
         BMImage::CopyBufferToImage(
             CommandBuffer, 
             StagingBuffer, 
             TextureImage, 
             static_cast<uint32_t>(TextureWidth), 
             static_cast<uint32_t>(TextureHeight));
-        BMImage::TransitionImageLayout(CommandBuffer, TextureImage, vk::ImageLayout::eTransferDstOptimal, vk::ImageLayout::eShaderReadOnlyOptimal);
+        BMImage::TransitionImageLayout(CommandBuffer, TextureImage, vk::ImageLayout::eTransferDstOptimal, vk::ImageLayout::eShaderReadOnlyOptimal, vk::ImageAspectFlagBits::eColor);
         Device.EndSingleTimeCommands(std::move(CommandBuffer));
         
-        TextureImageView = BMImage::CreateImageView(Device, TextureImage, Format);
+        TextureImageView = BMImage::CreateImageView(Device, TextureImage, Format, vk::ImageAspectFlagBits::eColor);
     }
     
     void BMRenderer::CreateTextureSampler()
@@ -489,19 +525,60 @@ namespace BloodMoon
         
         TextureSampler = vk::raii::Sampler(Device.GetDevice(), SamplerCreateInfo);
     }
+    
+    void BMRenderer::CreateDepthResources()
+    {
+        DepthFormat = FindSupportedDepthFormat(
+            {   vk::Format::eD32Sfloat, 
+                vk::Format::eD32SfloatS8Uint, 
+                vk::Format::eD24UnormS8Uint
+            },
+            vk::ImageTiling::eOptimal,
+            vk::FormatFeatureFlagBits::eDepthStencilAttachment);
+        
+        std::tie(DepthImage, DepthImageMemory) = BMImage::CreateImage(
+           Device,
+           SwapChain->GetSwapChainExtent().width,
+           SwapChain->GetSwapChainExtent().height,
+           DepthFormat,
+           vk::ImageTiling::eOptimal,
+           vk::ImageUsageFlagBits::eDepthStencilAttachment,
+           vk::MemoryPropertyFlagBits::eDeviceLocal);
+        DepthImageView = BMImage::CreateImageView(Device, DepthImage, DepthFormat,vk::ImageAspectFlagBits::eDepth);
+    }
+    
+    vk::Format BMRenderer::FindSupportedDepthFormat(const std::vector<vk::Format>& Formats, const vk::ImageTiling Tiling, const vk::FormatFeatureFlags Features) const
+    {
+        const vk::raii::PhysicalDevice PhysicalDevice = Device.GetPhysicalDevice();
+        assert(PhysicalDevice != nullptr && "Cannot find supported formats! Physical Device is null!");
+        
+        for (const vk::Format& Format : Formats)
+        {
+            const vk::FormatProperties FormatProperties = PhysicalDevice.getFormatProperties(Format);
+            
+            const bool BTilingLinear = Tiling == vk::ImageTiling::eLinear && (FormatProperties.linearTilingFeatures & Features) == Features;
+            const bool BTilingOptimal = Tiling == vk::ImageTiling::eOptimal && (FormatProperties.optimalTilingFeatures & Features) == Features;
+            if (BTilingLinear || BTilingOptimal)
+            {
+                return Format;
+            }
+        }
+        
+        throw std::runtime_error("Not supported format!");
+    }
 
     void BMRenderer::LoadModels()
     {
         std::vector<BMModel::Vertex> Vertices {
-        {.Position = {-0.5f, -0.5f, 0.0f}, .Colour = {1.0f, 0.0f, 0.0f}, .TexCoord = {0.0f, 0.0f}},
-        {.Position = {0.5f, -0.5f, 0.0f}, .Colour = {0.0f, 1.0f, 0.0f}, .TexCoord = {1.0f, 0.0f}},
-        {.Position = {0.5f, 0.5f, 0.0f}, .Colour = {0.0f, 0.0f, 1.0f}, .TexCoord = {1.0f, 1.0f}},
-        {.Position = {-0.5f, 0.5f, 0.0f}, .Colour = {1.0f, 1.0f, 1.0f}, .TexCoord = {0.0f, 1.0f}},
+        BMModel::Vertex({-0.5f, -0.5f, 0.0f}, {1.0f, 0.0f, 0.0f}, {0.0f, 0.0f}),
+        BMModel::Vertex({0.5f, -0.5f, 0.0f}, {0.0f, 1.0f, 0.0f}, {1.0f, 0.0f}),
+        BMModel::Vertex({0.5f, 0.5f, 0.0f}, {0.0f, 0.0f, 1.0f}, {1.0f, 1.0f}),
+        BMModel::Vertex({-0.5f, 0.5f, 0.0f}, {1.0f, 1.0f, 1.0f}, {0.0f, 1.0f}),
 
-        {.Position = {-0.5f, -0.5f, -0.5f}, .Colour = {1.0f, 0.0f, 0.0f}, .TexCoord = {0.0f, 0.0f}},
-        {.Position = {0.5f, -0.5f, -0.5f}, .Colour = {0.0f, 1.0f, 0.0f}, .TexCoord = {1.0f, 0.0f}},
-        {.Position = {0.5f, 0.5f, -0.5f}, .Colour = {0.0f, 0.0f, 1.0f}, .TexCoord = {1.0f, 1.0f}},
-        {.Position = {-0.5f, 0.5f, -0.5f}, .Colour = {1.0f, 1.0f, 1.0f}, .TexCoord = {0.0f, 1.0f}}
+        BMModel::Vertex({-0.5f, -0.5f, -0.5f}, {1.0f, 0.0f, 0.0f}, {0.0f, 0.0f}),
+        BMModel::Vertex({0.5f, -0.5f, -0.5f}, {0.0f, 1.0f, 0.0f}, {1.0f, 0.0f}),
+        BMModel::Vertex({0.5f, 0.5f, -0.5f}, {0.0f, 0.0f, 1.0f}, {1.0f, 1.0f}),
+        BMModel::Vertex({-0.5f, 0.5f, -0.5f}, {1.0f, 1.0f, 1.0f}, {0.0f, 1.0f})
         };
         const std::vector<uint16_t> Indices {
             0, 1, 2, 2, 3, 0,

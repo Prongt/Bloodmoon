@@ -30,6 +30,7 @@ public:
 
 	vk::raii::CommandPool const &GetCommandPool() const { return CommandPool; }
 	vk::raii::Device const &GetDevice() const { return Device_; }
+	vk::raii::PhysicalDevice GetPhysicalDevice() const { return PhysicalDevice; }
 	vk::raii::SurfaceKHR const &Surface() const { return Surface_; }
 	vk::raii::Queue const &Queue() const { return Queue_; }
 

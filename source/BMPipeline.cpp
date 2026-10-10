@@ -43,6 +43,7 @@ namespace BloodMoon
 	{
 		assert(ConfigInfo.PipelineLayout != nullptr);
 		assert(ConfigInfo.ColorAttachmentFormat != vk::Format::eUndefined);
+		assert(ConfigInfo.DepthAttachmentFormat != vk::Format::eUndefined);
 		const std::vector<char> VertexShader = ReadFile(VertexShaderPath);
 		const std::vector<char> FragmentShader = ReadFile(FragmentShaderPath);
 	
@@ -68,9 +69,15 @@ namespace BloodMoon
 			.vertexBindingDescriptionCount = static_cast<uint32_t>(BindingDescriptions.size()),
 			.pVertexBindingDescriptions = BindingDescriptions.data(),
 			.vertexAttributeDescriptionCount = static_cast<uint32_t>(AttributeDescriptions.size()),
-			.pVertexAttributeDescriptions = AttributeDescriptions.data(),
+			.pVertexAttributeDescriptions = AttributeDescriptions.data()
 		};
 		
+		vk::PipelineDepthStencilStateCreateInfo DepthStencil{
+			.depthTestEnable       = vk::True,
+			.depthWriteEnable      = vk::True,
+			.depthCompareOp        = vk::CompareOp::eLess,
+			.depthBoundsTestEnable = vk::False,
+			.stencilTestEnable     = vk::False};
 
 		// Dynamic rendering: the pipeline is created against a color attachment
 		// format instead of a render pass.
@@ -83,6 +90,7 @@ namespace BloodMoon
 				.pViewportState = &ConfigInfo.ViewportStateInfo,
 				.pRasterizationState = &ConfigInfo.RasterizationInfo,
 				.pMultisampleState = &ConfigInfo.MultisampleInfo,
+				.pDepthStencilState = &DepthStencil,
 				.pColorBlendState = &ConfigInfo.ColorBlendInfo,
 				.pDynamicState = &ConfigInfo.DynamicStateInfo,
 				.layout = ConfigInfo.PipelineLayout,
@@ -91,6 +99,7 @@ namespace BloodMoon
 			{
 				.colorAttachmentCount = 1,
 				.pColorAttachmentFormats = &ConfigInfo.ColorAttachmentFormat,
+				.depthAttachmentFormat = ConfigInfo.DepthAttachmentFormat,
 			},
 		};
 

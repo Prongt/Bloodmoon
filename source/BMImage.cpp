@@ -2,14 +2,14 @@
 
 namespace BloodMoon
 {
-	vk::raii::ImageView BMImage::CreateImageView(const BMDevice& Device, const vk::Image& Image, const vk::Format Format)
+	vk::raii::ImageView BMImage::CreateImageView(const BMDevice& Device, const vk::Image& Image, const vk::Format Format, const vk::ImageAspectFlags AspectFlags)
 	{
 		const vk::ImageViewCreateInfo ViewInfo{
 			.image            = Image,
 			.viewType         = vk::ImageViewType::e2D,
 			.format           = Format,
 			.subresourceRange = {
-				.aspectMask = vk::ImageAspectFlagBits::eColor, 
+				.aspectMask = AspectFlags, 
 				.baseMipLevel = 0, 
 				.levelCount = 1, 
 				.baseArrayLayer = 0, 
@@ -60,46 +60,49 @@ namespace BloodMoon
 		const vk::raii::CommandBuffer& CommandBuffer, 
 		const vk::raii::Image& Image,
 		const vk::ImageLayout OldLayout,
-		const vk::ImageLayout NewLayout)
+		const vk::ImageLayout NewLayout,
+		const vk::ImageAspectFlags AspectFlags)
 	{
-		vk::ImageMemoryBarrier Barrier{
+		vk::ImageMemoryBarrier2 Barrier{
 			.oldLayout = OldLayout,
 			.newLayout = NewLayout,
 			.srcQueueFamilyIndex = vk::QueueFamilyIgnored,
 			.dstQueueFamilyIndex = vk::QueueFamilyIgnored,
 			.image = *Image,
 			.subresourceRange = vk::ImageSubresourceRange{
-				.aspectMask = vk::ImageAspectFlagBits::eColor,
+				.aspectMask = AspectFlags,
+				.baseMipLevel = 0,
 				.levelCount = 1,
+				.baseArrayLayer = 0,
 				.layerCount = 1,
 			},
 		};
 
-		vk::PipelineStageFlags SourceStage;
-		vk::PipelineStageFlags DestinationStage;
-
 		if (OldLayout == vk::ImageLayout::eUndefined && NewLayout == vk::ImageLayout::eTransferDstOptimal)
 		{
+			Barrier.srcStageMask = vk::PipelineStageFlagBits2::eNone;
+			Barrier.dstStageMask = vk::PipelineStageFlagBits2::eTransfer;
 			Barrier.srcAccessMask = {};
-			Barrier.dstAccessMask = vk::AccessFlagBits::eTransferWrite;
-
-			SourceStage = vk::PipelineStageFlagBits::eTopOfPipe;
-			DestinationStage = vk::PipelineStageFlagBits::eTransfer;
+			Barrier.dstAccessMask = vk::AccessFlagBits2::eTransferWrite;
 		}
 		else if (OldLayout == vk::ImageLayout::eTransferDstOptimal && NewLayout == vk::ImageLayout::eShaderReadOnlyOptimal)
 		{
-			Barrier.srcAccessMask = vk::AccessFlagBits::eTransferWrite;
-			Barrier.dstAccessMask = vk::AccessFlagBits::eShaderRead;
-
-			SourceStage = vk::PipelineStageFlagBits::eTransfer;
-			DestinationStage = vk::PipelineStageFlagBits::eFragmentShader;
+			Barrier.srcStageMask = vk::PipelineStageFlagBits2::eTransfer;
+			Barrier.dstStageMask = vk::PipelineStageFlagBits2::eFragmentShader;
+			Barrier.srcAccessMask = vk::AccessFlagBits2::eTransferWrite;
+			Barrier.dstAccessMask = vk::AccessFlagBits2::eShaderRead;
 		}
 		else
 		{
 			throw std::invalid_argument("unsupported layout transition!");
 		}
 
-		CommandBuffer.pipelineBarrier(SourceStage, DestinationStage, {}, {}, {}, Barrier);
+		const vk::DependencyInfo DependencyInfo{
+			.imageMemoryBarrierCount = 1,
+			.pImageMemoryBarriers = &Barrier
+		};
+
+		CommandBuffer.pipelineBarrier2(DependencyInfo);
 	}
 
 	void BMImage::CopyBufferToImage(

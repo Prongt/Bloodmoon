@@ -50,6 +50,9 @@ add_executable(bloodmoon ${BLOODMOON_SOURCES})
 target_include_directories(bloodmoon
     PRIVATE
         source
+)
+
+target_include_directories(bloodmoon SYSTEM PRIVATE
         ${glfw_INCLUDE_DIRS}
         ${glm_SOURCE_DIR}
         ${stb_SOURCE_DIR}
