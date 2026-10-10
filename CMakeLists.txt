@@ -40,6 +40,32 @@ FetchContent_Declare(
 )
 FetchContent_MakeAvailable(stb)
 
+# Dear ImGui has no CMake support of its own: build the core sources plus the
+# GLFW and Vulkan backends into a static library. Warnings are suppressed for
+# this third-party code only; the bloodmoon target keeps its strict flags.
+FetchContent_Declare(
+    imgui
+    GIT_REPOSITORY https://github.com/ocornut/imgui.git
+    GIT_TAG v1.92.9b
+)
+FetchContent_MakeAvailable(imgui)
+
+add_library(imgui STATIC
+    ${imgui_SOURCE_DIR}/imgui.cpp
+    ${imgui_SOURCE_DIR}/imgui_demo.cpp
+    ${imgui_SOURCE_DIR}/imgui_draw.cpp
+    ${imgui_SOURCE_DIR}/imgui_tables.cpp
+    ${imgui_SOURCE_DIR}/imgui_widgets.cpp
+    ${imgui_SOURCE_DIR}/backends/imgui_impl_glfw.cpp
+    ${imgui_SOURCE_DIR}/backends/imgui_impl_vulkan.cpp
+)
+target_include_directories(imgui SYSTEM PUBLIC
+    ${imgui_SOURCE_DIR}
+    ${imgui_SOURCE_DIR}/backends
+)
+target_link_libraries(imgui PUBLIC glfw Vulkan::Vulkan)
+target_compile_options(imgui PRIVATE -w)
+
 file(GLOB_RECURSE BLOODMOON_SOURCES CONFIGURE_DEPENDS
     "${CMAKE_CURRENT_SOURCE_DIR}/source/*.h"
     "${CMAKE_CURRENT_SOURCE_DIR}/source/*.cpp"
@@ -82,6 +108,7 @@ target_link_libraries(bloodmoon
     PRIVATE
         Vulkan::Vulkan
         glfw
+        imgui
 )
 
 # --- Shader compilation -------------------------------------------------------

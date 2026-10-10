@@ -18,6 +18,7 @@ public:
     
     bool ShouldClose() const;
     vk::Extent2D GetExtent() const {return {.width = WindowWidth, .height = WindowHeight};}
+    GLFWwindow* GetWindow() const { return Window; }
 	
 	bool WasWindowResized() const { return FrameBufferResized; }
 	void ResetWindowResized() { FrameBufferResized = false; }
