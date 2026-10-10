@@ -21,5 +21,14 @@ namespace BloodMoon
 
         void BuildFrame() const;
         void Render(const vk::raii::CommandBuffer &CommandBuffer, vk::ImageView ImageView, vk::Extent2D Extent) const;
+
+    private:
+        // Rescales every ImGui window rect proportionally when the display
+        // size changes, so windows keep their relative positions and sizes
+        // across window resizes.
+        void ScaleWindowsToDisplaySize() const;
+
+        mutable float LastDisplayWidth = 0.0f;
+        mutable float LastDisplayHeight = 0.0f;
     };
 }
