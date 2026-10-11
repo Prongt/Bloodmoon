@@ -195,13 +195,10 @@ namespace BloodMoon
         const auto CurrentTime = std::chrono::high_resolution_clock::now();
         const float Time = std::chrono::duration<float>(CurrentTime - StartTime).count();
 
-        const float Aspect = Editor->GetMode() == BMEditorMode::Editor
-                                 ? Editor->GetGameViewportAspect()
-                                 : SwapChain->ExtentAspectRatio();
         const UniformBufferObject Ubo{
             .Model = glm::rotate(glm::mat4(1.0f), Time * glm::radians(90.0f), glm::vec3(0.0f, 0.0f, 1.0f)),
             .View = glm::lookAt(glm::vec3(2.0f, 2.0f, 2.0f), glm::vec3(0.0f, 0.0f, 0.0f), glm::vec3(0.0f, 0.0f, 1.0f)),
-            .Proj = glm::perspective(glm::radians(45.0f), Aspect, 0.1f, 10.0f)
+            .Proj = glm::perspective(glm::radians(45.0f), SwapChain->ExtentAspectRatio(), 0.1f, 10.0f)
         };
 
         std::memcpy(UniformBuffersMapped[CurrentFrame], &Ubo, sizeof(Ubo));
@@ -256,9 +253,9 @@ namespace BloodMoon
             throw std::runtime_error("failed to acquire swap chain image!");
         }
 
-        Editor->BuildFrame();
-
         UpdateUniformBuffer(FrameIndex);
+
+        Editor->BuildFrame();
 
         Device.GetDevice().resetFences(*InFlightFences[FrameIndex]);
 
@@ -392,22 +389,7 @@ namespace BloodMoon
         };
         CommandBuffer.pipelineBarrier2(DepthDependencyInfo);
 
-        // In editor mode the game is docked to the viewport between the
-        // settings bar, project browser and scene outliner; the rest of the
-        // swap chain image is filled with the opaque editor background.
-        const vk::Extent2D SwapChainExtent = SwapChain->GetSwapChainExtent();
-        const vk::Rect2D GameRect = Editor->GetMode() == BMEditorMode::Editor
-                                        ? Editor->GetGameViewport()
-                                        : vk::Rect2D{
-                                              .offset = vk::Offset2D{.x = 0, .y = 0},
-                                              .extent = SwapChainExtent,
-                                          };
-
         vk::ClearValue ClearColour{{0.0f, 0.0f, 0.0f, 1.0f}};
-        if (Editor->GetMode() == BMEditorMode::Editor)
-        {
-            ClearColour = vk::ClearValue{{0.09f, 0.09f, 0.11f, 1.0f}};
-        }
         const vk::RenderingAttachmentInfo ColourAttachment{
             .imageView = SwapChain->GetImageView(ImageIndex),
             .imageLayout = vk::ImageLayout::eColorAttachmentOptimal,
@@ -415,7 +397,7 @@ namespace BloodMoon
             .storeOp = vk::AttachmentStoreOp::eStore,
             .clearValue = ClearColour,
         };
-
+        
         vk::ClearValue ClearDepth{{.depth = 1.0f, .stencil = 0}};
         const vk::RenderingAttachmentInfo DepthAttachment{
             .imageView = *DepthImageView,
@@ -424,11 +406,11 @@ namespace BloodMoon
             .storeOp = vk::AttachmentStoreOp::eDontCare,
             .clearValue = ClearDepth,
         };
-
+        
         const vk::RenderingInfo RenderingInfo{
             .renderArea = vk::Rect2D{
                 .offset = vk::Offset2D{.x = 0, .y = 0},
-                .extent = SwapChainExtent,
+                .extent = SwapChain->GetSwapChainExtent(),
             },
             .layerCount = 1,
             .colorAttachmentCount = 1,
@@ -438,14 +420,14 @@ namespace BloodMoon
         CommandBuffer.beginRendering(RenderingInfo);
 
         const vk::Viewport Viewport{
-            .x = static_cast<float>(GameRect.offset.x),
-            .y = static_cast<float>(GameRect.offset.y) + static_cast<float>(GameRect.extent.height),
-            .width = static_cast<float>(GameRect.extent.width),
-            .height = -static_cast<float>(GameRect.extent.height),
+            .x = 0.0f,
+            .y = static_cast<float>(SwapChain->GetSwapChainExtent().height),
+            .width = static_cast<float>(SwapChain->GetSwapChainExtent().width),
+            .height = -static_cast<float>(SwapChain->GetSwapChainExtent().height),
             .minDepth = 0.0f,
             .maxDepth = 1.0f
         };
-        const vk::Rect2D Scissor{.offset = GameRect.offset, .extent = GameRect.extent};
+        const vk::Rect2D Scissor{.offset = { .x = 0, .y = 0}, .extent = SwapChain->GetSwapChainExtent()};
 
         CommandBuffer.setViewport(0, Viewport);
         CommandBuffer.setScissor(0, Scissor);
@@ -465,8 +447,7 @@ namespace BloodMoon
 
         // Render the editor UI on top of the scene. The editor opens its own
         // dynamic rendering scope with a load op that preserves the scene
-        // already stored in the swap chain image. In game mode the editor
-        // builds no windows, so the draw data is empty and this is a no-op.
+        // already stored in the swap chain image.
         Editor->Render(CommandBuffer, SwapChain->GetImageView(ImageIndex), SwapChain->GetSwapChainExtent());
 
         // After rendering, transition the swap chain image to ePresentSrcKHR.
