@@ -1,7 +1,6 @@
 #include "BMEditor.h"
 
 #include <imgui.h>
-#include <imgui_internal.h>
 #include <backends/imgui_impl_glfw.h>
 #include <backends/imgui_impl_vulkan.h>
 
@@ -53,43 +52,10 @@ namespace BloodMoon
         ImGui::DestroyContext();
     }
 
-    void BMEditor::ScaleWindowsToDisplaySize() const
-    {
-        ImGuiIO &Io = ImGui::GetIO();
-
-        if (LastDisplayWidth > 0.0f && LastDisplayHeight > 0.0f &&
-            (Io.DisplaySize.x != LastDisplayWidth || Io.DisplaySize.y != LastDisplayHeight))
-        {
-            const float ScaleX = Io.DisplaySize.x / LastDisplayWidth;
-            const float ScaleY = Io.DisplaySize.y / LastDisplayHeight;
-
-            ImGuiContext &Context = *ImGui::GetCurrentContext();
-            for (ImGuiWindow *Window : Context.Windows)
-            {
-                if (Window == nullptr)
-                {
-                    continue;
-                }
-
-                Window->Pos = ImVec2{Window->Pos.x * ScaleX, Window->Pos.y * ScaleY};
-                Window->Size = ImVec2{Window->Size.x * ScaleX, Window->Size.y * ScaleY};
-                Window->SizeFull = ImVec2{Window->SizeFull.x * ScaleX, Window->SizeFull.y * ScaleY};
-            }
-        }
-
-        LastDisplayWidth = Io.DisplaySize.x;
-        LastDisplayHeight = Io.DisplaySize.y;
-    }
-
     void BMEditor::BuildFrame() const
     {
         ImGui_ImplVulkan_NewFrame();
         ImGui_ImplGlfw_NewFrame();
-
-        // The GLFW backend has just refreshed io.DisplaySize; rescale the
-        // window rects before the new frame so they track the resize.
-        ScaleWindowsToDisplaySize();
-
         ImGui::NewFrame();
 
         ImGui::ShowDemoWindow();
