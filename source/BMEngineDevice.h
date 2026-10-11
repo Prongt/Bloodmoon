@@ -30,11 +30,9 @@ public:
 
 	vk::raii::CommandPool const &GetCommandPool() const { return CommandPool; }
 	vk::raii::Device const &GetDevice() const { return Device_; }
-	vk::raii::Instance const &GetInstance() const { return Instance; }
 	vk::raii::PhysicalDevice GetPhysicalDevice() const { return PhysicalDevice; }
 	vk::raii::SurfaceKHR const &Surface() const { return Surface_; }
 	vk::raii::Queue const &Queue() const { return Queue_; }
-	uint32_t GetQueueFamily() const { return QueueIndex; }
 
 	SwapChainSupportDetails GetSwapChainSupport() const { return QuerySwapChainSupport(PhysicalDevice); }
 	uint32_t FindMemoryType(uint32_t TypeFilter, vk::MemoryPropertyFlags Properties) const;

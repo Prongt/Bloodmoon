@@ -26,11 +26,6 @@ namespace BloodMoon
         CreateDescriptorPool();
         CreateDescriptorSets();
         CreateSyncObjects();
-        Editor = std::make_unique<BMEditor>(
-            Device,
-            Window,
-            static_cast<VkFormat>(SwapChain->GetSwapChainImageFormat()),
-            static_cast<uint32_t>(SwapChain->ImageCount()));
     }
 
     void BMRenderer::CreatePipelineLayout()
@@ -255,8 +250,6 @@ namespace BloodMoon
 
         UpdateUniformBuffer(FrameIndex);
 
-        Editor->BuildFrame();
-
         Device.GetDevice().resetFences(*InFlightFences[FrameIndex]);
 
         CommandBuffers[FrameIndex].reset();
@@ -444,11 +437,6 @@ namespace BloodMoon
         Model->Draw(*CommandBuffer);
 
         CommandBuffer.endRendering();
-
-        // Render the editor UI on top of the scene. The editor opens its own
-        // dynamic rendering scope with a load op that preserves the scene
-        // already stored in the swap chain image.
-        Editor->Render(CommandBuffer, SwapChain->GetImageView(ImageIndex), SwapChain->GetSwapChainExtent());
 
         // After rendering, transition the swap chain image to ePresentSrcKHR.
         TransitionSwapChainImage(

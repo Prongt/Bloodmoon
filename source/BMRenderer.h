@@ -7,7 +7,6 @@
 #include "BMEngineDevice.h"
 #include "BMPipeline.h"
 #include "BMSwapChain.h"
-#include "BMEditor.h"
 
 namespace BloodMoon
 {
@@ -67,7 +66,6 @@ namespace BloodMoon
         vk::raii::PipelineLayout PipelineLayout = nullptr;
         std::unique_ptr<BMPipeline> Pipeline;
         std::unique_ptr<BMModel> Model;
-        std::unique_ptr<BMEditor> Editor;
 
         vk::raii::Image TextureImage = nullptr;
         vk::raii::DeviceMemory TextureImageMemory = nullptr;
