@@ -57,7 +57,7 @@ namespace BloodMoon
         void BuildSceneOutliner();
 
         GLFWwindow *GlfwWindow = nullptr;
-        BMEditorMode Mode = BMEditorMode::Game;
+        BMEditorMode Mode = BMEditorMode::Editor;
         vk::Rect2D GameViewport{};
         bool ToggleKeyDown = false;
 
