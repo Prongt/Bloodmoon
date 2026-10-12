@@ -72,9 +72,9 @@ void BMDevice::PickPhysicalDevice() {
 		std::cout << "Device count: " << Devices.size() << std::endl;
 	}
 
-	for (auto &Device : Devices) {
-		if (IsDeviceSuitable(Device)) {
-			PhysicalDevice = Device;
+	for (const vk::raii::PhysicalDevice& CurrentDevice : Devices) {
+		if (IsDeviceSuitable(CurrentDevice)) {
+			PhysicalDevice = CurrentDevice;
 			break;
 		}
 	}
@@ -124,9 +124,9 @@ void BMDevice::CreateLogicalDevice() {
 		.ppEnabledExtensionNames = DeviceExtensions.data(),
 	};
 
-	Device_ = vk::raii::Device(PhysicalDevice, CreateInfo);
+	Device = vk::raii::Device(PhysicalDevice, CreateInfo);
 
-	Queue_ = vk::raii::Queue(Device_, QueueIndex, 0);
+	Queue = vk::raii::Queue(Device, QueueIndex, 0);
 }
 
 void BMDevice::CreateCommandPool() {
@@ -135,28 +135,28 @@ void BMDevice::CreateCommandPool() {
 		.queueFamilyIndex = QueueIndex,
 	};
 
-	CommandPool = vk::raii::CommandPool(Device_, PoolInfo);
+	CommandPool = vk::raii::CommandPool(Device, PoolInfo);
 }
 
 void BMDevice::CreateSurface() {
 	VkSurfaceKHR RawSurface = VK_NULL_HANDLE;
 	const VkInstance RawInstance = *Instance;
 	Window.CreateWindowSurface(RawInstance, &RawSurface);
-	Surface_ = vk::raii::SurfaceKHR(Instance, RawSurface);
+	Surface = vk::raii::SurfaceKHR(Instance, RawSurface);
 }
 
-bool BMDevice::IsDeviceSuitable(vk::raii::PhysicalDevice const &Device) const
+bool BMDevice::IsDeviceSuitable(vk::raii::PhysicalDevice const &CurrentDevice) const
 {
 	// The device must support at least the Vulkan 1.3 API.
-	const bool SupportsVulkan13 = Device.getProperties().apiVersion >= VK_API_VERSION_1_3;
+	const bool SupportsVulkan13 = CurrentDevice.getProperties().apiVersion >= VK_API_VERSION_1_3;
 
 	// A single queue family must support both graphics and presentation.
-	const bool SupportsGraphicsAndPresent = FindQueueFamilies(Device) != ~0u;
+	const bool SupportsGraphicsAndPresent = FindQueueFamilies(CurrentDevice) != ~0u;
 
-	const bool ExtensionsSupported = CheckDeviceExtensionSupport(Device);
+	const bool ExtensionsSupported = CheckDeviceExtensionSupport(CurrentDevice);
 
 	// The features used by the tutorial must be supported.
-	const auto Features = Device.getFeatures2<vk::PhysicalDeviceFeatures2,
+	const auto Features = CurrentDevice.getFeatures2<vk::PhysicalDeviceFeatures2,
 	                                          vk::PhysicalDeviceVulkan11Features,
 	                                          vk::PhysicalDeviceVulkan13Features,
 	                                          vk::PhysicalDeviceExtendedDynamicStateFeaturesEXT>();
@@ -247,9 +247,9 @@ void BMDevice::CheckGlfwRequiredInstanceExtensions() const
 	}
 }
 
-bool BMDevice::CheckDeviceExtensionSupport(vk::raii::PhysicalDevice const &Device) const
+bool BMDevice::CheckDeviceExtensionSupport(vk::raii::PhysicalDevice const &CurrentDevice) const
 {
-	const auto AvailableExtensions = Device.enumerateDeviceExtensionProperties();
+	const auto AvailableExtensions = CurrentDevice.enumerateDeviceExtensionProperties();
 
 	std::set<std::string> RequiredExtensions(DeviceExtensions.begin(), DeviceExtensions.end());
 
@@ -260,14 +260,14 @@ bool BMDevice::CheckDeviceExtensionSupport(vk::raii::PhysicalDevice const &Devic
 	return RequiredExtensions.empty();
 }
 
-uint32_t BMDevice::FindQueueFamilies(vk::raii::PhysicalDevice const &Device) const
+uint32_t BMDevice::FindQueueFamilies(vk::raii::PhysicalDevice const &CurrentDevice) const
 {
-	const auto QueueFamilies = Device.getQueueFamilyProperties();
+	const auto QueueFamilies = CurrentDevice.getQueueFamilyProperties();
 
 	uint32_t I = 0;
 	for (const auto &QueueFamily : QueueFamilies) {
 		if ((QueueFamily.queueFlags & vk::QueueFlagBits::eGraphics) &&
-			Device.getSurfaceSupportKHR(I, *Surface_))
+			CurrentDevice.getSurfaceSupportKHR(I, *Surface))
 		{
 			return I;
 		}
@@ -278,12 +278,12 @@ uint32_t BMDevice::FindQueueFamilies(vk::raii::PhysicalDevice const &Device) con
 	return ~0u;
 }
 
-SwapChainSupportDetails BMDevice::QuerySwapChainSupport(vk::raii::PhysicalDevice const &Device) const
+SwapChainSupportDetails BMDevice::QuerySwapChainSupport(vk::raii::PhysicalDevice const &CurrentDevice) const
 {
 	SwapChainSupportDetails Details;
-	Details.Capabilities = Device.getSurfaceCapabilitiesKHR(*Surface_);
-	Details.Formats = Device.getSurfaceFormatsKHR(*Surface_);
-	Details.PresentModes = Device.getSurfacePresentModesKHR(*Surface_);
+	Details.Capabilities = CurrentDevice.getSurfaceCapabilitiesKHR(*Surface);
+	Details.Formats = CurrentDevice.getSurfaceFormatsKHR(*Surface);
+	Details.PresentModes = CurrentDevice.getSurfacePresentModesKHR(*Surface);
 	return Details;
 }
 
@@ -313,7 +313,7 @@ void BMDevice::CreateBuffer(
 		.sharingMode = vk::SharingMode::eExclusive,
 	};
 
-	Buffer = Device_.createBuffer(BufferInfo);
+	Buffer = Device.createBuffer(BufferInfo);
 
 	const vk::MemoryRequirements MemRequirements = Buffer.getMemoryRequirements();
 
@@ -322,7 +322,7 @@ void BMDevice::CreateBuffer(
 		.memoryTypeIndex = FindMemoryType(MemRequirements.memoryTypeBits, Properties),
 	};
 
-	BufferMemory = Device_.allocateMemory(AllocInfo);
+	BufferMemory = Device.allocateMemory(AllocInfo);
 
 	Buffer.bindMemory(*BufferMemory, 0);
 }
@@ -335,7 +335,7 @@ vk::raii::CommandBuffer BMDevice::BeginSingleTimeCommands() const
 		.commandBufferCount = 1,
 	};
 
-	vk::raii::CommandBuffer CommandBuffer = std::move(Device_.allocateCommandBuffers(AllocInfo).front());
+	vk::raii::CommandBuffer CommandBuffer = std::move(Device.allocateCommandBuffers(AllocInfo).front());
 
 	constexpr vk::CommandBufferBeginInfo BeginInfo{
 		.flags = vk::CommandBufferUsageFlagBits::eOneTimeSubmit,
@@ -354,8 +354,8 @@ void BMDevice::EndSingleTimeCommands(const vk::raii::CommandBuffer &CommandBuffe
 		.pCommandBuffers = &*CommandBuffer,
 	};
 
-	Queue_.submit(SubmitInfo, nullptr);
-	Queue_.waitIdle();
+	Queue.submit(SubmitInfo, nullptr);
+	Queue.waitIdle();
 }
 
 void BMDevice::CopyBuffer(const vk::Buffer SrcBuffer, const vk::Buffer DstBuffer, const vk::DeviceSize Size) const

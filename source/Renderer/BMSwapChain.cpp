@@ -27,7 +27,7 @@ void BMSwapChain::CreateSwapChain()
 	// A single queue family is used for graphics and presentation, so the
 	// sharing mode can simply be exclusive.
 	const vk::SwapchainCreateInfoKHR CreateInfo{
-		.surface = *Device.Surface(),
+		.surface = *Device.GetSurface(),
 		.minImageCount = ImageCount,
 		.imageFormat = SurfaceFormat.format,
 		.imageColorSpace = SurfaceFormat.colorSpace,

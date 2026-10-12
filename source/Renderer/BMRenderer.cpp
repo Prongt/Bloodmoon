@@ -263,7 +263,7 @@ void BMRenderer::DrawFrame()
         .signalSemaphoreCount = 1,
         .pSignalSemaphores = &*RenderFinishedSemaphores[ImageIndex],
     };
-    Device.Queue().submit(SubmitInfo, *InFlightFences[FrameIndex]);
+    Device.GetQueue().submit(SubmitInfo, *InFlightFences[FrameIndex]);
 
     const vk::PresentInfoKHR PresentInfo{
         .waitSemaphoreCount = 1,
@@ -272,7 +272,7 @@ void BMRenderer::DrawFrame()
         .pSwapchains = &*SwapChain->GetSwapChain(),
         .pImageIndices = &ImageIndex,
     };
-    const vk::Result PresentResult = Device.Queue().presentKHR(PresentInfo);
+    const vk::Result PresentResult = Device.GetQueue().presentKHR(PresentInfo);
 
     if (PresentResult == vk::Result::eErrorOutOfDateKHR || PresentResult == vk::Result::eSuboptimalKHR || Window.WasWindowResized())
     {

@@ -28,10 +28,10 @@ public:
 	BMDevice& operator=(BMDevice &&) = delete;
 
 	vk::raii::CommandPool const &GetCommandPool() const { return CommandPool; }
-	vk::raii::Device const &GetDevice() const { return Device_; }
+	vk::raii::Device const &GetDevice() const { return Device; }
 	vk::raii::PhysicalDevice GetPhysicalDevice() const { return PhysicalDevice; }
-	vk::raii::SurfaceKHR const &Surface() const { return Surface_; }
-	vk::raii::Queue const &Queue() const { return Queue_; }
+	vk::raii::SurfaceKHR const &GetSurface() const { return Surface; }
+	vk::raii::Queue const &GetQueue() const { return Queue; }
 
 	SwapChainSupportDetails GetSwapChainSupport() const { return QuerySwapChainSupport(PhysicalDevice); }
 	uint32_t FindMemoryType(uint32_t TypeFilter, vk::MemoryPropertyFlags Properties) const;
@@ -59,25 +59,25 @@ private:
 	void CreateCommandPool();
 
 	// helper functions
-	bool IsDeviceSuitable(vk::raii::PhysicalDevice const &Device) const;
+	bool IsDeviceSuitable(vk::raii::PhysicalDevice const &CurrentDevice) const;
 	std::vector<const char *> GetRequiredExtensions() const;
 	bool CheckValidationLayerSupport() const;
-	uint32_t FindQueueFamilies(vk::raii::PhysicalDevice const &Device) const;
+	uint32_t FindQueueFamilies(vk::raii::PhysicalDevice const &CurrentDevice) const;
 	void PopulateDebugMessengerCreateInfo(vk::DebugUtilsMessengerCreateInfoEXT &CreateInfo);
 	void CheckGlfwRequiredInstanceExtensions() const;
-	bool CheckDeviceExtensionSupport(vk::raii::PhysicalDevice const &Device) const;
-	SwapChainSupportDetails QuerySwapChainSupport(vk::raii::PhysicalDevice const &Device) const;
+	bool CheckDeviceExtensionSupport(vk::raii::PhysicalDevice const &CurrentDevice) const;
+	SwapChainSupportDetails QuerySwapChainSupport(vk::raii::PhysicalDevice const &CurrentDevice) const;
 
 	BMWindow &Window;
 	vk::raii::Context Context;
 	vk::raii::Instance Instance = nullptr;
 	vk::raii::DebugUtilsMessengerEXT DebugMessenger = nullptr;
-	vk::raii::SurfaceKHR Surface_ = nullptr;
+	vk::raii::SurfaceKHR Surface = nullptr;
 	vk::raii::PhysicalDevice PhysicalDevice = nullptr;
-	vk::raii::Device Device_ = nullptr;
+	vk::raii::Device Device = nullptr;
 	vk::raii::CommandPool CommandPool = nullptr;
 	uint32_t QueueIndex = ~0u;
-	vk::raii::Queue Queue_ = nullptr;
+	vk::raii::Queue Queue = nullptr;
 
 	const std::vector<const char *> ValidationLayers = {"VK_LAYER_KHRONOS_validation"};
 	const std::vector<const char *> DeviceExtensions = {VK_KHR_SWAPCHAIN_EXTENSION_NAME};
