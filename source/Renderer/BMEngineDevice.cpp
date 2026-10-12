@@ -3,7 +3,6 @@
 #include <set>
 #include <unordered_set>
 
-namespace BloodMoon {
 
 // local callback functions
 static VKAPI_ATTR vk::Bool32 VKAPI_CALL DebugCallback(
@@ -373,4 +372,3 @@ void BMDevice::CopyBuffer(const vk::Buffer SrcBuffer, const vk::Buffer DstBuffer
 	EndSingleTimeCommands(CommandBuffer);
 }
 
-}  // namespace BloodMoon

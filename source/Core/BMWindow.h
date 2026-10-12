@@ -2,8 +2,6 @@
 
 #include "Core/BMPCH.h"
 
-namespace BloodMoon
-{
 class BMWindow
 {
 public:
@@ -33,4 +31,3 @@ private:
     
     GLFWwindow* Window = nullptr;
 };
-}

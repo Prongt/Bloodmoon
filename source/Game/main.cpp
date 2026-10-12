@@ -2,7 +2,7 @@
 #include <cstdlib>
 
 int main() {
-    BloodMoon::BMGame Game{};
+    BMGame Game{};
     
     try
     {

@@ -1,9 +1,6 @@
 #include "Renderer/IMGUIVulkanUtil.h"
 
-namespace BloodMoon
+ImguiVulkanUtilities::ImguiVulkanUtilities(BMDevice& BmDevice)
+	: Device(BmDevice)
 {
-	ImguiVulkanUtilities::ImguiVulkanUtilities(BMDevice& BmDevice)
-		: Device(BmDevice)
-	{
-	}
 }

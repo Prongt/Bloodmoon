@@ -3,7 +3,6 @@
 #include "Core/BMPCH.h"
 #include "Core/BMWindow.h"
 
-namespace BloodMoon {
 
 struct SwapChainSupportDetails {
 	vk::SurfaceCapabilitiesKHR Capabilities;
@@ -84,4 +83,3 @@ private:
 	const std::vector<const char *> DeviceExtensions = {VK_KHR_SWAPCHAIN_EXTENSION_NAME};
 };
 
-}  // namespace BloodMoon

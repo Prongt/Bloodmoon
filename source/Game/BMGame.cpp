@@ -1,23 +1,20 @@
 #include "Game/BMGame.h"
 
-namespace BloodMoon
+void BMGame::Run()
 {
-    void BMGame::Run()
+    try
     {
-        try
+        while (!Window.ShouldClose())
         {
-            while (!Window.ShouldClose())
-            {
-                glfwPollEvents();
-                Renderer.DrawFrame();
-            }
+            glfwPollEvents();
+            Renderer.DrawFrame();
         }
-        catch (...)
-        {
-            Device.GetDevice().waitIdle();
-            throw;
-        }
-
-        Device.GetDevice().waitIdle();
     }
+    catch (...)
+    {
+        Device.GetDevice().waitIdle();
+        throw;
+    }
+
+    Device.GetDevice().waitIdle();
 }

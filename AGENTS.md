@@ -27,7 +27,7 @@ folder-prefixed relative to it (`#include "Core/BMWindow.h"`,
 `#include "Renderer/BMRenderer.h"`). Module map:
 
 ```
-source/Game/main.cpp   int main(); constructs BloodMoon::BMGame and runs it
+source/Game/main.cpp   int main(); constructs BMGame and runs it
 source/Game/BMGame.{h,cpp} Top-level engine loop (Run) only; owns window,
                         device, and renderer by value
 source/Renderer/BMRenderer.{h,cpp} All rendering logic (DrawFrame/
@@ -51,7 +51,8 @@ source/Renderer/BMModel.{h,cpp}  Mesh class: vertex + index buffers with
                               staging uploads
 ```
 
-All types live in the `namespace BloodMoon`. Vulkan types and calls are used
+All types live in the global namespace (UE-style — no `BloodMoon` namespace).
+Vulkan types and calls are used
 directly — no abstraction layer. Follow the existing minimal style rather than
 introducing a renderer framework unless asked.
 
@@ -90,7 +91,8 @@ New code must be clean under these flags before it is considered done.
 
 ### Naming
 
-- Namespace: `BloodMoon` (PascalCase), one per file.
+- No namespaces: all types live in the global namespace. Do not reintroduce
+  `namespace BloodMoon`.
 - Classes: `BM` prefix + PascalCase noun — `BMGame`, `BMWindow`, `BMDevice`,
   `BMSwapChain`, `BMPipeline`. New engine types should follow the `BM` prefix.
   Note: `BMEngineDevice.{h,cpp}` defines class `BMDevice` (file name and class
@@ -124,7 +126,7 @@ New code must be clean under these flags before it is considered done.
 - Brace style: Allman (opening brace on its own line) in `main.cpp` and most
   modules; `BMEngineDevice` uses K&R in places. Match the surrounding file.
 - Prefer `{}`-initializer construction for narrowing-sensitive and value
-  initialization (`BloodMoon::BMGame Game{}`, `VkPhysicalDevice = VK_NULL_HANDLE`).
+  initialization (`BMGame Game{}`, `VkPhysicalDevice = VK_NULL_HANDLE`).
 
 ## Shaders
 
