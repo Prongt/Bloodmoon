@@ -1,4 +1,4 @@
-#include "BMGame.h"
+#include "Game/BMGame.h"
 
 namespace BloodMoon
 {

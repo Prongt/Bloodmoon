@@ -1,12 +1,12 @@
 #pragma once
 
-#include "BMPCH.h"
+#include "Core/BMPCH.h"
 
-#include "BMModel.h"
-#include "BMWindow.h"
-#include "BMEngineDevice.h"
-#include "BMPipeline.h"
-#include "BMSwapChain.h"
+#include "Renderer/BMModel.h"
+#include "Core/BMWindow.h"
+#include "BMDevice.h"
+#include "Renderer/BMPipeline.h"
+#include "Renderer/BMSwapChain.h"
 
 namespace BloodMoon
 {

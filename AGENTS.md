@@ -22,26 +22,33 @@ point that produces the `bloodmoon` executable.
 Single executable, no libraries. Everything lives under `source/`, collected
 by `file(GLOB_RECURSE)` in `CMakeLists.txt` — adding a new `.h`/`.cpp` pair
 under `source/` is picked up automatically on the next configure; no manual
-registration. Module map:
+registration. `source/` remains the include root: project includes are
+folder-prefixed relative to it (`#include "Core/BMWindow.h"`,
+`#include "Renderer/BMRenderer.h"`). Module map:
 
 ```
-source/main.cpp        int main(); constructs BloodMoon::BMGame and runs it
-source/BMGame.{h,cpp}  Top-level engine loop (Run) only; owns window, device,
-                        and renderer by value
-source/BMRenderer.{h,cpp} All rendering logic (DrawFrame/RecordCommandBuffer),
-                        per-frame-in-flight sync objects, command buffers,
-                        uniform buffers and descriptor sets, pipeline/swapchain
-                        creation, texture image and sampler, model loading
-source/BMImage.{h,cpp} Static image helpers: CreateImageView/CreateImage/
+source/Game/main.cpp   int main(); constructs BloodMoon::BMGame and runs it
+source/Game/BMGame.{h,cpp} Top-level engine loop (Run) only; owns window,
+                        device, and renderer by value
+source/Renderer/BMRenderer.{h,cpp} All rendering logic (DrawFrame/
+                        RecordCommandBuffer), per-frame-in-flight sync objects,
+                        command buffers, uniform buffers and descriptor sets,
+                        pipeline/swapchain creation, texture image and sampler,
+                        model loading
+source/Core/BMImage.{h,cpp} Static image helpers: CreateImageView/CreateImage/
                         TransitionImageLayout/CopyBufferToImage
-source/BMWindow.{h,cpp}        GLFW window + surface creation
-source/BMEngineDevice.{h,cpp} Vulkan instance/physical/logical device, single
-                              graphics+present queue, command pool, buffer
-                              helpers (class is BMDevice)
-source/BMSwapChain.{h,cpp}    Swapchain and image views only (dynamic rendering
-                              — no render pass, framebuffers, or depth resources)
-source/BMPipeline.{h,cpp}     Graphics pipeline wrapper (vk::PipelineRenderingCreateInfo)
-source/BMModel.{h,cpp}        Mesh class: vertex + index buffers with staging uploads
+source/Core/BMWindow.{h,cpp}    GLFW window + surface creation
+source/Core/BMEngineDevice.{h,cpp} Vulkan instance/physical/logical device,
+                              single graphics+present queue, command pool,
+                              buffer helpers (class is BMDevice)
+source/Core/BMPCH.h     Precompiled header shared by all modules
+source/Renderer/BMSwapChain.{h,cpp} Swapchain and image views only (dynamic
+                              rendering — no render pass, framebuffers, or
+                              depth resources)
+source/Renderer/BMPipeline.{h,cpp} Graphics pipeline wrapper
+                              (vk::PipelineRenderingCreateInfo)
+source/Renderer/BMModel.{h,cpp}  Mesh class: vertex + index buffers with
+                              staging uploads
 ```
 
 All types live in the `namespace BloodMoon`. Vulkan types and calls are used

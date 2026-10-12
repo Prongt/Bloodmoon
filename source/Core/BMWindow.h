@@ -1,6 +1,6 @@
 #pragma once
 
-#include "BMPCH.h"
+#include "Core/BMPCH.h"
 
 namespace BloodMoon
 {

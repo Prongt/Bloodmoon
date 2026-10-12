@@ -1,9 +1,9 @@
-#include "BMPipeline.h"
+#include "Renderer/BMPipeline.h"
 
 #include <cassert>
 #include <fstream>
 
-#include "BMModel.h"
+#include "Renderer/BMModel.h"
 
 namespace BloodMoon
 {

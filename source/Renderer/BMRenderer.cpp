@@ -1,4 +1,4 @@
-#include "BMRenderer.h"
+#include "Renderer/BMRenderer.h"
 
 #define STB_IMAGE_IMPLEMENTATION
 #pragma clang diagnostic push

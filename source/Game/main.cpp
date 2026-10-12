@@ -1,4 +1,4 @@
-#include "BMGame.h"
+#include "Game/BMGame.h"
 #include <cstdlib>
 
 int main() {

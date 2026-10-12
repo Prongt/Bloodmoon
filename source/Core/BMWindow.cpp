@@ -1,4 +1,4 @@
-#include "BMWindow.h"
+#include "Core/BMWindow.h"
 
 namespace BloodMoon
 {

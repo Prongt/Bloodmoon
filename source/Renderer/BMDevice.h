@@ -1,7 +1,7 @@
 #pragma once
 
-#include "BMPCH.h"
-#include "BMWindow.h"
+#include "Core/BMPCH.h"
+#include "Core/BMWindow.h"
 
 namespace BloodMoon {
 
