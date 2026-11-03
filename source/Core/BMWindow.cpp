@@ -47,5 +47,90 @@ void BMWindow::InitWindow()
     }
     glfwSetWindowUserPointer(Window, this);
     glfwSetFramebufferSizeCallback(Window, FramebufferResizeCallback);
-    
+    glfwSetKeyCallback(Window, KeyCallback);
+    glfwSetCharCallback(Window, CharCallback);
+    glfwSetCursorPosCallback(Window, CursorPosCallback);
+    glfwSetMouseButtonCallback(Window, MouseButtonCallback);
+    glfwSetScrollCallback(Window, ScrollCallback);
+    glfwSetWindowFocusCallback(Window, FocusCallback);
+}
+
+vk::Extent2D BMWindow::GetWindowSize() const
+{
+    int Width = 0;
+    int Height = 0;
+    glfwGetWindowSize(Window, &Width, &Height);
+    return {.width = static_cast<uint32_t>(Width), .height = static_cast<uint32_t>(Height)};
+}
+
+vk::Extent2D BMWindow::GetFramebufferSize() const
+{
+    int Width = 0;
+    int Height = 0;
+    glfwGetFramebufferSize(Window, &Width, &Height);
+    return {.width = static_cast<uint32_t>(Width), .height = static_cast<uint32_t>(Height)};
+}
+
+void BMWindow::SetShouldClose(const bool bShouldClose)
+{
+    glfwSetWindowShouldClose(Window, bShouldClose ? GLFW_TRUE : GLFW_FALSE);
+}
+
+BMWindow& BMWindow::FromGLFW(GLFWwindow* Window)
+{
+    return *static_cast<BMWindow*>(glfwGetWindowUserPointer(Window));
+}
+
+void BMWindow::KeyCallback(GLFWwindow* Window, const int Key, const int Scancode, const int Action, const int Mods)
+{
+    const BMWindow& Self = FromGLFW(Window);
+    if (Self.InputCallbacks.OnKey)
+    {
+        Self.InputCallbacks.OnKey(Key, Scancode, Action, Mods);
+    }
+}
+
+void BMWindow::CharCallback(GLFWwindow* Window, const unsigned int Codepoint)
+{
+    const BMWindow& Self = FromGLFW(Window);
+    if (Self.InputCallbacks.OnChar)
+    {
+        Self.InputCallbacks.OnChar(Codepoint);
+    }
+}
+
+void BMWindow::CursorPosCallback(GLFWwindow* Window, const double X, const double Y)
+{
+    const BMWindow& Self = FromGLFW(Window);
+    if (Self.InputCallbacks.OnCursorPos)
+    {
+        Self.InputCallbacks.OnCursorPos(X, Y);
+    }
+}
+
+void BMWindow::MouseButtonCallback(GLFWwindow* Window, const int Button, const int Action, const int Mods)
+{
+    const BMWindow& Self = FromGLFW(Window);
+    if (Self.InputCallbacks.OnMouseButton)
+    {
+        Self.InputCallbacks.OnMouseButton(Button, Action, Mods);
+    }
+}
+
+void BMWindow::ScrollCallback(GLFWwindow* Window, const double XOffset, const double YOffset)
+{
+    const BMWindow& Self = FromGLFW(Window);
+    if (Self.InputCallbacks.OnScroll)
+    {
+        Self.InputCallbacks.OnScroll(XOffset, YOffset);
+    }
+}
+
+void BMWindow::FocusCallback(GLFWwindow* Window, const int Focused)
+{
+    const BMWindow& Self = FromGLFW(Window);
+    if (Self.InputCallbacks.OnFocus)
+    {
+        Self.InputCallbacks.OnFocus(Focused == GLFW_TRUE);
+    }
 }

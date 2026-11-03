@@ -24,6 +24,18 @@ BMRenderer::BMRenderer(BMDevice &Device, BMWindow &Window)
     CreateDescriptorPool();
     CreateDescriptorSets();
     CreateSyncObjects();
+    CreateImGui();
+}
+
+void BMRenderer::CreateImGui()
+{
+    ImGuiUtil = std::make_unique<ImguiVulkanUtilities>(Device, SwapChain->GetSwapChainImageFormat(), MAX_FRAMES_IN_FLIGHT);
+    const vk::Extent2D Extent = Window.GetWindowSize();
+    ImGuiUtil->Init(static_cast<float>(Extent.width), static_cast<float>(Extent.height));
+    ImGuiUtil->InitResources();
+
+    // Expose the scene texture to the UI's texture viewer
+    SceneTextureID = ImGuiUtil->AddTexture(*TextureImageView);
 }
 
 void BMRenderer::CreatePipelineLayout()
@@ -184,17 +196,31 @@ void BMRenderer::CreateDescriptorSets()
 
 void BMRenderer::UpdateUniformBuffer(const uint32_t CurrentFrame) const
 {
-    static auto StartTime = std::chrono::high_resolution_clock::now();
-    const auto CurrentTime = std::chrono::high_resolution_clock::now();
-    const float Time = std::chrono::duration<float>(CurrentTime - StartTime).count();
+    glm::mat4 ModelMatrix = glm::translate(glm::mat4(1.0f), Settings.ModelPosition);
+    ModelMatrix = glm::rotate(ModelMatrix, glm::radians(Settings.ModelRotation.z), glm::vec3(0.0f, 0.0f, 1.0f));
+    ModelMatrix = glm::rotate(ModelMatrix, glm::radians(Settings.ModelRotation.y), glm::vec3(0.0f, 1.0f, 0.0f));
+    ModelMatrix = glm::rotate(ModelMatrix, glm::radians(Settings.ModelRotation.x), glm::vec3(1.0f, 0.0f, 0.0f));
+    ModelMatrix = glm::scale(ModelMatrix, Settings.ModelScale);
 
     const UniformBufferObject Ubo{
-        .Model = glm::rotate(glm::mat4(1.0f), Time * glm::radians(90.0f), glm::vec3(0.0f, 0.0f, 1.0f)),
+        .Model = ModelMatrix,
         .View = glm::lookAt(glm::vec3(2.0f, 2.0f, 2.0f), glm::vec3(0.0f, 0.0f, 0.0f), glm::vec3(0.0f, 0.0f, 1.0f)),
         .Proj = glm::perspective(glm::radians(45.0f), SwapChain->ExtentAspectRatio(), 0.1f, 10.0f)
     };
 
     std::memcpy(UniformBuffersMapped[CurrentFrame], &Ubo, sizeof(Ubo));
+}
+
+void BMRenderer::UpdateSceneAnimation(const float DeltaTime)
+{
+    if (!Settings.bAutoRotate)
+    {
+        return;
+    }
+
+    // Keep the angle in [-180, 180) so the UI drag widget stays readable
+    const float Angle = Settings.ModelRotation.z + Settings.RotationSpeed * DeltaTime;
+    Settings.ModelRotation.z = Angle - 360.0f * std::floor((Angle + 180.0f) / 360.0f);
 }
 
 void BMRenderer::CreateSyncObjects()
@@ -220,8 +246,13 @@ void BMRenderer::CreateSyncObjects()
     }
 }
 
-void BMRenderer::DrawFrame()
+void BMRenderer::DrawFrame(const float DeltaTime)
 {
+    // Always close the ImGui frame, even if this frame is skipped below
+    // (out-of-date swapchain), otherwise the next ImGui::NewFrame asserts.
+    ImGuiUtil->Render();
+    UpdateSceneAnimation(DeltaTime);
+
     const vk::Result FenceResult = Device.GetDevice().waitForFences(
         *InFlightFences[FrameIndex], VK_TRUE, std::numeric_limits<uint64_t>::max());
     if (FenceResult != vk::Result::eSuccess)
@@ -247,6 +278,9 @@ void BMRenderer::DrawFrame()
     }
 
     UpdateUniformBuffer(FrameIndex);
+
+    // This frame's fence has signalled, so its UI vertex/index buffers are free
+    ImGuiUtil->UpdateBuffers(FrameIndex);
 
     Device.GetDevice().resetFences(*InFlightFences[FrameIndex]);
 
@@ -380,7 +414,11 @@ void BMRenderer::RecordCommandBuffer(const uint32_t ImageIndex) const
     };
     CommandBuffer.pipelineBarrier2(DepthDependencyInfo);
 
-    vk::ClearValue ClearColour{{0.0f, 0.0f, 0.0f, 1.0f}};
+    // The UI edits the clear colour as sRGB; an sRGB swapchain expects linear
+    const vk::Format SwapChainFormat = SwapChain->GetSwapChainImageFormat();
+    const bool bSrgbTarget = SwapChainFormat == vk::Format::eB8G8R8A8Srgb || SwapChainFormat == vk::Format::eR8G8B8A8Srgb;
+    const glm::vec3 Clear = bSrgbTarget ? glm::pow(Settings.ClearColour, glm::vec3(2.2f)) : Settings.ClearColour;
+    vk::ClearValue ClearColour{{Clear.r, Clear.g, Clear.b, 1.0f}};
     const vk::RenderingAttachmentInfo ColourAttachment{
         .imageView = SwapChain->GetImageView(ImageIndex),
         .imageLayout = vk::ImageLayout::eColorAttachmentOptimal,
@@ -436,6 +474,20 @@ void BMRenderer::RecordCommandBuffer(const uint32_t ImageIndex) const
 
     CommandBuffer.endRendering();
 
+    // The UI pass loads what the scene pass wrote: make the scene's colour
+    // writes visible to the second rendering scope (no layout change).
+    TransitionSwapChainImage(
+        CommandBuffer,
+        ImageIndex,
+        vk::ImageLayout::eColorAttachmentOptimal,
+        vk::ImageLayout::eColorAttachmentOptimal,
+        vk::AccessFlagBits2::eColorAttachmentWrite,
+        vk::AccessFlagBits2::eColorAttachmentRead | vk::AccessFlagBits2::eColorAttachmentWrite,
+        vk::PipelineStageFlagBits2::eColorAttachmentOutput,
+        vk::PipelineStageFlagBits2::eColorAttachmentOutput);
+
+    ImGuiUtil->DrawFrame(CommandBuffer, FrameIndex, SwapChain->GetImageView(ImageIndex), SwapChain->GetSwapChainExtent());
+
     // After rendering, transition the swap chain image to ePresentSrcKHR.
     TransitionSwapChainImage(
         CommandBuffer,
@@ -475,6 +527,7 @@ void BMRenderer::CreateTextureImage()
     StagingBufferMemory.unmapMemory();
 
     stbi_image_free(Pixels);
+    SceneTextureSize = vk::Extent2D{.width = static_cast<uint32_t>(TextureWidth), .height = static_cast<uint32_t>(TextureHeight)};
 
     constexpr vk::Format Format = vk::Format::eR8G8B8A8Srgb;
     std::tie(TextureImage, TextureImageMemory) = BMImage::CreateImage(

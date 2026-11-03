@@ -75,3 +75,6 @@ cmake-build-release/
 *.user
 *.spv
 .DS_Store
+
+# Dear ImGui window layout
+imgui.ini

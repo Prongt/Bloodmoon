@@ -7,12 +7,24 @@
 #include "BMDevice.h"
 #include "Renderer/BMPipeline.h"
 #include "Renderer/BMSwapChain.h"
+#include "Renderer/IMGUIVulkanUtil.h"
 
 struct UniformBufferObject
 {
     glm::mat4 Model;
     glm::mat4 View;
     glm::mat4 Proj;
+};
+
+// Scene parameters exposed to the editor UI
+struct RenderSettings
+{
+    glm::vec3 ClearColour{0.0f, 0.0f, 0.0f};
+    bool bAutoRotate = true;
+    float RotationSpeed = 90.0f; // degrees per second, about Z
+    glm::vec3 ModelPosition{0.0f};
+    glm::vec3 ModelRotation{0.0f}; // degrees, applied Z then Y then X
+    glm::vec3 ModelScale{1.0f};
 };
 
 class BMRenderer
@@ -26,7 +38,14 @@ public:
     BMRenderer(BMRenderer &&) = delete;
     BMRenderer &operator=(BMRenderer &&) = delete;
 
-    void DrawFrame();
+    // Ends the ImGui frame begun by the caller (ImguiVulkanUtilities::NewFrame)
+    // and renders scene + UI.
+    void DrawFrame(float DeltaTime);
+
+    ImguiVulkanUtilities &GetImGui() { return *ImGuiUtil; }
+    RenderSettings &GetSettings() { return Settings; }
+    ImTextureID GetSceneTextureID() const { return SceneTextureID; }
+    vk::Extent2D GetSceneTextureSize() const { return SceneTextureSize; }
 
 private:
     static constexpr uint32_t MAX_FRAMES_IN_FLIGHT = 2;
@@ -40,6 +59,7 @@ private:
     void CreateDescriptorPool();
     void CreateDescriptorSets();
     void UpdateUniformBuffer(uint32_t CurrentFrame) const;
+    void UpdateSceneAnimation(float DeltaTime);
     void CreateSyncObjects();
     void RecreateSwapChain();
     void RecordCommandBuffer(uint32_t ImageIndex) const;
@@ -52,6 +72,7 @@ private:
         vk::AccessFlags2 DstAccessMask,
         vk::PipelineStageFlags2 SrcStageMask,
         vk::PipelineStageFlags2 DstStageMask) const;
+    void CreateImGui();
     void CreateTextureImage();
     void CreateTextureSampler();
     void CreateDepthResources();
@@ -69,6 +90,7 @@ private:
     vk::raii::DeviceMemory TextureImageMemory = nullptr;
     vk::raii::ImageView TextureImageView = nullptr;
     vk::raii::Sampler TextureSampler = nullptr;
+    vk::Extent2D SceneTextureSize{};
     
     vk::raii::Image DepthImage = nullptr;
     vk::raii::DeviceMemory DepthImageMemory = nullptr;
@@ -86,4 +108,10 @@ private:
     std::vector<vk::raii::Semaphore> RenderFinishedSemaphores;
     std::vector<vk::raii::Fence> InFlightFences;
     uint32_t FrameIndex = 0;
+
+    RenderSettings Settings;
+
+    // Declared last so it is destroyed first (it waits for the device to idle)
+    std::unique_ptr<ImguiVulkanUtilities> ImGuiUtil;
+    ImTextureID SceneTextureID = ImTextureID_Invalid;
 };
