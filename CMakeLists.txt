@@ -96,10 +96,6 @@ target_compile_options(bloodmoon PRIVATE
 
 target_compile_definitions(bloodmoon PRIVATE VULKAN_HPP_NO_STRUCT_CONSTRUCTORS)
 
-target_precompile_headers(bloodmoon PRIVATE
-    "${CMAKE_CURRENT_SOURCE_DIR}/source/Core/BMPCH.h"
-)
-
 # macOS-specific: suppress unused command line argument warning
 if(APPLE)
     target_compile_options(bloodmoon PRIVATE -Wno-unused-command-line-argument)
