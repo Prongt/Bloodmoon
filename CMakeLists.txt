@@ -24,6 +24,7 @@ FetchContent_Declare(
     glfw
     GIT_REPOSITORY https://github.com/glfw/glfw.git
     GIT_TAG 3.5.1
+    SYSTEM
 )
 FetchContent_MakeAvailable(glfw)
 
@@ -31,6 +32,7 @@ FetchContent_Declare(
     glm
     GIT_REPOSITORY https://github.com/g-truc/glm.git
     GIT_TAG 1.0.3
+    SYSTEM
 )
 FetchContent_MakeAvailable(glm)
 
@@ -38,6 +40,7 @@ FetchContent_Declare(
     stb
     GIT_REPOSITORY https://github.com/nothings/stb.git
     GIT_TAG 2c980bb59875b0d32144a71867fbdebb2f77cd20
+    SYSTEM
 )
 FetchContent_MakeAvailable(stb)
 
@@ -48,6 +51,7 @@ FetchContent_Declare(
     imgui
     GIT_REPOSITORY https://github.com/ocornut/imgui.git
     GIT_TAG v1.92.9b
+    SYSTEM
 )
 FetchContent_MakeAvailable(imgui)
 
@@ -95,10 +99,6 @@ target_compile_options(bloodmoon PRIVATE
 )
 
 target_compile_definitions(bloodmoon PRIVATE VULKAN_HPP_NO_STRUCT_CONSTRUCTORS)
-
-target_precompile_headers(bloodmoon PRIVATE
-    "${CMAKE_CURRENT_SOURCE_DIR}/source/Core/BMPCH.h"
-)
 
 # macOS-specific: suppress unused command line argument warning
 if(APPLE)
