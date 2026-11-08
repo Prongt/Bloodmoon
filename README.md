@@ -9,15 +9,15 @@ Base URL: `https://docs.vulkan.org/tutorial/latest/`
 
 ### Getting Started
 
-- [ ] [Introduction](https://docs.vulkan.org/tutorial/latest/00_Introduction.html)
-- [ ] [Overview](https://docs.vulkan.org/tutorial/latest/01_Overview.html)
-- [ ] [Development environment](https://docs.vulkan.org/tutorial/latest/02_Development_environment.html)
+- [X] [Introduction](https://docs.vulkan.org/tutorial/latest/00_Introduction.html)
+- [X] [Overview](https://docs.vulkan.org/tutorial/latest/01_Overview.html)
+- [X] [Development environment](https://docs.vulkan.org/tutorial/latest/02_Development_environment.html)
 
 ### Drawing a Triangle
 
 **Setup**
 
-- [ ] [Base code](https://docs.vulkan.org/tutorial/latest/03_Drawing_a_triangle/00_Setup/00_Base_code.html)
+- [X] [Base code](https://docs.vulkan.org/tutorial/latest/03_Drawing_a_triangle/00_Setup/00_Base_code.html)
 - [ ] [Instance](https://docs.vulkan.org/tutorial/latest/03_Drawing_a_triangle/00_Setup/01_Instance.html)
 - [ ] [Validation layers](https://docs.vulkan.org/tutorial/latest/03_Drawing_a_triangle/00_Setup/02_Validation_layers.html)
 - [ ] [Physical devices and queue families](https://docs.vulkan.org/tutorial/latest/03_Drawing_a_triangle/00_Setup/03_Physical_devices_and_queue_families.html)
