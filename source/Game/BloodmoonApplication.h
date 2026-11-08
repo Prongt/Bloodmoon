@@ -3,6 +3,8 @@
 #include <iostream>
 #include <ostream>
 
+#include <vulkan/vulkan_raii.hpp>
+
 class BloodmoonApplication
 {
     public:
@@ -13,10 +15,16 @@ private:
     void InitWindow();
     
     void InitVulkan();
+    void CreateInstance();
+    
     void MainLoop();
     void Cleanup() const;
     
     class GLFWwindow* mWindow = nullptr;
+    
+    vk::raii::Context mContext;
+    vk::raii::Instance mInstance = nullptr;
+    
 };
 
 // ReSharper disable once CppNonInlineFunctionDefinitionInHeaderFile
