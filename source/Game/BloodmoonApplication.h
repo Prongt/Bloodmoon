@@ -15,15 +15,19 @@ private:
     void InitWindow();
     
     void InitVulkan();
+    std::vector<char const*> GetRequiredInstanceExtensions() const;
+    std::vector<const char*> GetRequiredInstanceLayers() const;
     void CreateInstance();
+    void SetupDebugMessenger();
     
     void MainLoop();
-    void Cleanup() const;
+    void Cleanup() const; 
     
     class GLFWwindow* mWindow = nullptr;
     
     vk::raii::Context mContext;
     vk::raii::Instance mInstance = nullptr;
+    vk::raii::DebugUtilsMessengerEXT mDebugMessenger = nullptr;
     
 };
 

@@ -8,6 +8,12 @@ constexpr uint32_t WINDOW_WIDTH = 1280;
 constexpr uint32_t WINDOW_HEIGHT = 720;
 constexpr std::string APPNAME = "Bloodmoon Engine";
 
+#ifdef NDEBUG
+constexpr bool ENABLEVALIDATIONLAYERS = false;
+#else
+constexpr bool ENABLEVALIDATIONLAYERS = true;
+#endif
+
 
 void BloodmoonApplication::Run()
 {
@@ -29,18 +35,11 @@ void BloodmoonApplication::InitWindow()
 void BloodmoonApplication::InitVulkan()
 {
 	CreateInstance();
+	SetupDebugMessenger();
 }
 
-void BloodmoonApplication::CreateInstance() 
+std::vector<const char*> BloodmoonApplication::GetRequiredInstanceExtensions() const
 {
-	constexpr vk::ApplicationInfo AppInfo{
-		.pApplicationName = APPNAME.c_str(),
-		.applicationVersion = VK_MAKE_VERSION(1, 0, 0),
-		.pEngineName = APPNAME.c_str(),
-		.engineVersion = VK_MAKE_VERSION(1, 0, 0),
-		.apiVersion = vk::ApiVersion14
-	};
-	
 	uint32_t GlfwExtensionCount = 0;
 	auto GlfwExtensions = glfwGetRequiredInstanceExtensions(&GlfwExtensionCount);
 
@@ -56,11 +55,75 @@ void BloodmoonApplication::CreateInstance()
 		}
 	}
 
+	std::vector Extensions(GlfwExtensions, GlfwExtensions + GlfwExtensionCount);
+	if (ENABLEVALIDATIONLAYERS)
+	{
+		Extensions.push_back(vk::EXTDebugUtilsExtensionName);
+	}
+
+	return Extensions;
+}
+
+std::vector<const char*> BloodmoonApplication::GetRequiredInstanceLayers() const
+{
+	const std::vector<char const*> ValidationLayers = {
+		"VK_LAYER_KHRONOS_validation"
+	};
+	
+	std::vector<char const*> RequiredLayers;
+	if (ENABLEVALIDATIONLAYERS)
+	{
+		RequiredLayers.assign(ValidationLayers.begin(), ValidationLayers.end());
+	}
+	
+	auto LayerProperties = mContext.enumerateInstanceLayerProperties();
+	const auto UnsupportedLayerIt = std::ranges::find_if(RequiredLayers,
+	                                                     [&LayerProperties](auto const &RequiredLayer) {
+		                                                     return std::ranges::none_of(LayerProperties,
+		                                                                                 [RequiredLayer](auto const &LayerProperty) { return strcmp(LayerProperty.layerName, RequiredLayer) == 0; });
+	                                                     });
+	
+	if (UnsupportedLayerIt != RequiredLayers.end())
+	{
+		throw std::runtime_error("Required layer not supported: " + std::string(*UnsupportedLayerIt));
+	}
+	
+	return RequiredLayers;
+}
+
+static VKAPI_ATTR vk::Bool32 VKAPI_CALL DebugCallback(const vk::DebugUtilsMessageSeverityFlagBitsEXT Severity,
+													  const vk::DebugUtilsMessageTypeFlagsEXT Type,
+													  const vk::DebugUtilsMessengerCallbackDataEXT* pCallbackData,
+													  [[maybe_unused]] void* pUserData)
+{
+	if (Severity == vk::DebugUtilsMessageSeverityFlagBitsEXT::eWarning ||
+	  Severity == vk::DebugUtilsMessageSeverityFlagBitsEXT::eError) {
+		std::cerr << "validation layer: type " << to_string(Type) << " msg: " << pCallbackData->pMessage << std::endl;
+	  }
+
+	return vk::False;
+}
+
+void BloodmoonApplication::CreateInstance() 
+{
+	constexpr vk::ApplicationInfo AppInfo{
+		.pApplicationName = APPNAME.c_str(),
+		.applicationVersion = VK_MAKE_VERSION(1, 0, 0),
+		.pEngineName = APPNAME.c_str(),
+		.engineVersion = VK_MAKE_VERSION(1, 0, 0),
+		.apiVersion = vk::ApiVersion14
+	};
+
+	std::vector<char const*> RequiredExtensions = GetRequiredInstanceExtensions();
+	std::vector<char const*> RequiredLayers = GetRequiredInstanceLayers();
+
 	const vk::InstanceCreateInfo InstanceCreateInfo{
 		.flags = vk::InstanceCreateFlagBits::eEnumeratePortabilityKHR,
 		.pApplicationInfo = &AppInfo,
-		.enabledExtensionCount = GlfwExtensionCount,
-		.ppEnabledExtensionNames = GlfwExtensions
+		.enabledLayerCount = static_cast<uint32_t>(RequiredLayers.size()),
+		.ppEnabledLayerNames = RequiredLayers.data(),
+		.enabledExtensionCount = static_cast<uint32_t>(RequiredExtensions.size()),
+		.ppEnabledExtensionNames = RequiredExtensions.data()
 	};
 	
 	mInstance = vk::raii::Instance(mContext, InstanceCreateInfo);
@@ -71,7 +134,37 @@ void BloodmoonApplication::CreateInstance()
 	for (const auto& Extension : Extensions) {
 		std::cout << '\t' << Extension.extensionName << '\n';
 	}
+
+	const std::vector<vk::LayerProperties> Layers = mContext.enumerateInstanceLayerProperties();
+	std::cout << "Available layers:\n";
+	for (const auto& Layer : Layers)
+	{
+		std::cout << '\t' << Layer.layerName << '\n';
+	}
+}
+void BloodmoonApplication::SetupDebugMessenger()
+{
+	if constexpr (!ENABLEVALIDATIONLAYERS)
+	{
+		return;
+	}
+
+	constexpr vk::DebugUtilsMessageSeverityFlagsEXT SeverityFlags(
+		vk::DebugUtilsMessageSeverityFlagBitsEXT::eWarning |
+		vk::DebugUtilsMessageSeverityFlagBitsEXT::eError);
 	
+	constexpr vk::DebugUtilsMessageTypeFlagsEXT MessageTypeFlags(
+				vk::DebugUtilsMessageTypeFlagBitsEXT::eGeneral | 
+				vk::DebugUtilsMessageTypeFlagBitsEXT::ePerformance | 
+				vk::DebugUtilsMessageTypeFlagBitsEXT::eValidation);
+	
+	const vk::DebugUtilsMessengerCreateInfoEXT DebugUtilsMessengerCreateInfoExt{
+		.messageSeverity = SeverityFlags,
+		.messageType     = MessageTypeFlags,
+		.pfnUserCallback = &DebugCallback
+	};
+	
+	mDebugMessenger = mInstance.createDebugUtilsMessengerEXT( DebugUtilsMessengerCreateInfoExt );
 }
 
 void BloodmoonApplication::MainLoop()
