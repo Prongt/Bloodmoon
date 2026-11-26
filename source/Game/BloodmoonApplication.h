@@ -19,15 +19,17 @@ private:
     std::vector<const char*> GetRequiredInstanceLayers() const;
     void CreateInstance();
     void SetupDebugMessenger();
+    void PickPhysicalDevice();
     
     void MainLoop();
-    void Cleanup() const; 
-    
-    class GLFWwindow* mWindow = nullptr;
+    void Cleanup() const;
+
+    GLFWwindow* mWindow = nullptr;
     
     vk::raii::Context mContext;
     vk::raii::Instance mInstance = nullptr;
     vk::raii::DebugUtilsMessengerEXT mDebugMessenger = nullptr;
+    vk::raii::PhysicalDevice mPhysicalDevice = nullptr;
     
 };
 

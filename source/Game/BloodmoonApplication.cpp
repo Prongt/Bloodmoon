@@ -4,6 +4,8 @@
 
 #include "BloodmoonApplication.h"
 
+#include <map>
+
 constexpr uint32_t WINDOW_WIDTH = 1280;
 constexpr uint32_t WINDOW_HEIGHT = 720;
 constexpr std::string APPNAME = "Bloodmoon Engine";
@@ -157,14 +159,98 @@ void BloodmoonApplication::SetupDebugMessenger()
 				vk::DebugUtilsMessageTypeFlagBitsEXT::eGeneral | 
 				vk::DebugUtilsMessageTypeFlagBitsEXT::ePerformance | 
 				vk::DebugUtilsMessageTypeFlagBitsEXT::eValidation);
-	
-	const vk::DebugUtilsMessengerCreateInfoEXT DebugUtilsMessengerCreateInfoExt{
+
+	constexpr vk::DebugUtilsMessengerCreateInfoEXT DebugUtilsMessengerCreateInfoExt{
 		.messageSeverity = SeverityFlags,
 		.messageType     = MessageTypeFlags,
 		.pfnUserCallback = &DebugCallback
 	};
 	
 	mDebugMessenger = mInstance.createDebugUtilsMessengerEXT( DebugUtilsMessengerCreateInfoExt );
+}
+
+void BloodmoonApplication::PickPhysicalDevice()
+{
+	const auto PhysicalDevices = mInstance.enumeratePhysicalDevices();
+	if (PhysicalDevices.empty())
+	{
+		throw std::runtime_error("No physical devices found");
+	}
+	
+	std::multimap<uint32_t, vk::raii::PhysicalDevice> DeviceRankings;
+	
+	for (const vk::raii::PhysicalDevice& Device : PhysicalDevices)
+	{
+		const vk::PhysicalDeviceProperties Properties = Device.getProperties();
+		const bool SupportsVulkan = Device.getProperties().apiVersion >= vk::ApiVersion14;
+		if (!SupportsVulkan)
+		{
+			continue;
+		}
+
+		const std::vector<vk::QueueFamilyProperties> QueueFamilies = Device.getQueueFamilyProperties();
+		const bool SupportsGraphics =
+			std::ranges::any_of(QueueFamilies, [](auto const &Qfp) { return !!(Qfp.queueFlags & vk::QueueFlagBits::eGraphics); });
+		if (!SupportsGraphics)
+		{
+			continue;
+		}
+		
+		std::vector<const char*> RequiredDeviceExtension = {vk::KHRSwapchainExtensionName};
+
+		const std::vector<vk::ExtensionProperties> AvailableExtensions = Device.enumerateDeviceExtensionProperties();
+		const bool SupportsAllRequiredExtensions =
+		  std::ranges::all_of( RequiredDeviceExtension,
+							   [&AvailableExtensions]( auto const & RequiredExtension )
+							   {
+								   return std::ranges::any_of( AvailableExtensions,
+															   [RequiredExtension]( auto const & AvailableDeviceExtension )
+															   { return strcmp( AvailableDeviceExtension.extensionName, RequiredExtension ) == 0; } );
+							   } );
+		
+		if (!SupportsAllRequiredExtensions)
+		{
+			continue;
+		}
+		
+		const vk::PhysicalDeviceFeatures Features = Device.getFeatures();
+		if (!Features.geometryShader)
+		{
+			continue;
+		}
+		
+		auto Features2  = Device.getFeatures2<
+			vk::PhysicalDeviceFeatures2,
+			vk::PhysicalDeviceVulkan11Features,
+			vk::PhysicalDeviceVulkan13Features,
+			vk::PhysicalDeviceVulkan14Features,
+			vk::PhysicalDeviceExtendedDynamicStateFeaturesEXT>();
+		
+		
+		bool SupportsRequiredFeatures = Features2.get<vk::PhysicalDeviceVulkan11Features>().shaderDrawParameters &&
+										Features2.get<vk::PhysicalDeviceVulkan13Features>().dynamicRendering &&
+										Features2.get<vk::PhysicalDeviceExtendedDynamicStateFeaturesEXT>().extendedDynamicState;
+		
+		if (!SupportsRequiredFeatures)
+		{
+			continue;
+		}
+		
+		uint32_t Score = 0;
+		if (Properties.deviceType == vk::PhysicalDeviceType::eDiscreteGpu) {
+			Score += 1000;
+		}
+		
+		Score += Properties.limits.maxImageDimension2D;
+		DeviceRankings.insert(std::make_pair(Score, Device));
+	}
+	
+	if (DeviceRankings.empty() || DeviceRankings.rbegin()->first <= 0)
+	{
+		throw std::runtime_error("Failed to find a suitable physical device");
+	}
+	
+	mPhysicalDevice = DeviceRankings.rbegin()->second;
 }
 
 void BloodmoonApplication::MainLoop()
