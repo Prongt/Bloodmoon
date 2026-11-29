@@ -80,3 +80,8 @@ Base URL: `https://docs.vulkan.org/tutorial/latest/`
 - [ ] [Rendering Multiple Objects](https://docs.vulkan.org/tutorial/latest/16_Multiple_Objects.html)
 - [ ] [Multithreading](https://docs.vulkan.org/tutorial/latest/17_Multithreading.html)
 - [ ] [FAQ](https://docs.vulkan.org/tutorial/latest/90_FAQ.html)
+
+
+## SAST Tools
+
+[PVS-Studio](https://pvs-studio.com/en/pvs-studio/?utm_source=website&utm_medium=github&utm_campaign=open_source) - static code analyzer for Enterprise (C, C++, C#, Go, and Java) and Web (JS and TS) development.
