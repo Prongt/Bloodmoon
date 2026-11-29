@@ -20,6 +20,7 @@ private:
     void CreateInstance();
     void SetupDebugMessenger();
     void PickPhysicalDevice();
+    void CreateLogicalDevice();
     
     void MainLoop();
     void Cleanup() const;
@@ -30,6 +31,8 @@ private:
     vk::raii::Instance mInstance = nullptr;
     vk::raii::DebugUtilsMessengerEXT mDebugMessenger = nullptr;
     vk::raii::PhysicalDevice mPhysicalDevice = nullptr;
+    vk::raii::Device mDevice = nullptr;
+    vk::raii::Queue mGraphicsQueue = nullptr;
     
 };
 

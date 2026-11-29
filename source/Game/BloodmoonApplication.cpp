@@ -253,6 +253,49 @@ void BloodmoonApplication::PickPhysicalDevice()
 	mPhysicalDevice = DeviceRankings.rbegin()->second;
 }
 
+void BloodmoonApplication::CreateLogicalDevice()
+{
+	const std::vector<vk::QueueFamilyProperties> QueueFamilyProperties = mPhysicalDevice.getQueueFamilyProperties();
+	const auto GraphicsQueueFamilyProperty = std::ranges::find_if(QueueFamilyProperties, [](auto const &Qfp) { return (Qfp.queueFlags & vk::QueueFlagBits::eGraphics) != static_cast<vk::QueueFlags>(0); });
+	const auto GraphicsIndex = static_cast<uint32_t>(std::distance(QueueFamilyProperties.begin(), GraphicsQueueFamilyProperty));
+
+	// Create a chain of feature structures
+	vk::StructureChain<vk::PhysicalDeviceFeatures2,
+					   vk::PhysicalDeviceVulkan11Features,
+					   vk::PhysicalDeviceVulkan13Features,
+					   vk::PhysicalDeviceExtendedDynamicStateFeaturesEXT>
+		FeatureChain = {
+		{},                                    // vk::PhysicalDeviceFeatures2 (empty for now)
+		{.shaderDrawParameters = true},        // Enable shader draw parameters from Vulkan 1.1
+		{.dynamicRendering = true},            // Enable dynamic rendering from Vulkan 1.3
+		{.extendedDynamicState = true}         // Enable extended dynamic state from the extension
+		};
+	
+	std::vector<const char*> RequiredDeviceExtension = 
+	{
+		vk::KHRSwapchainExtensionName
+	};
+	
+	constexpr float QueuePriority = 0.5f;
+	vk::DeviceQueueCreateInfo DeviceQueueCreateInfo {
+		.queueFamilyIndex = GraphicsIndex,
+		.queueCount = 1,
+		.pQueuePriorities = &QueuePriority
+	};
+	
+	vk::DeviceCreateInfo DeviceCreateInfo {
+		.pNext = &FeatureChain.get<vk::PhysicalDeviceFeatures2>(),
+		.queueCreateInfoCount = 1,
+		.pQueueCreateInfos = &DeviceQueueCreateInfo,
+		.enabledExtensionCount = static_cast<uint32_t>(RequiredDeviceExtension.size()),
+		.ppEnabledExtensionNames = RequiredDeviceExtension.data(),
+	};
+	
+	mDevice = vk::raii::Device(mPhysicalDevice, DeviceCreateInfo);
+	
+	mGraphicsQueue = vk::raii::Queue(mDevice, GraphicsIndex, 0);
+}
+
 void BloodmoonApplication::MainLoop()
 {
 	while (!glfwWindowShouldClose(mWindow))
