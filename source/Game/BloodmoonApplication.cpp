@@ -38,6 +38,8 @@ void BloodmoonApplication::InitVulkan()
 {
 	CreateInstance();
 	SetupDebugMessenger();
+	PickPhysicalDevice();
+	CreateLogicalDevice();
 }
 
 std::vector<const char*> BloodmoonApplication::GetRequiredInstanceExtensions() const
@@ -213,10 +215,13 @@ void BloodmoonApplication::PickPhysicalDevice()
 			continue;
 		}
 		
+		uint32_t Score = 0;
 		const vk::PhysicalDeviceFeatures Features = Device.getFeatures();
 		if (!Features.geometryShader)
 		{
-			continue;
+			// Geometry Shaders are not supported by metal
+			// See https://community.khronos.org/t/macos-moltenvk-basic-physical-device-features-and-geometryshader/7488
+			Score += 1;
 		}
 		
 		auto Features2  = Device.getFeatures2<
@@ -236,7 +241,6 @@ void BloodmoonApplication::PickPhysicalDevice()
 			continue;
 		}
 		
-		uint32_t Score = 0;
 		if (Properties.deviceType == vk::PhysicalDeviceType::eDiscreteGpu) {
 			Score += 1000;
 		}
