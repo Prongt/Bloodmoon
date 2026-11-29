@@ -19,6 +19,7 @@ private:
     std::vector<const char*> GetRequiredInstanceLayers() const;
     void CreateInstance();
     void SetupDebugMessenger();
+    void CreateSurface();
     void PickPhysicalDevice();
     void CreateLogicalDevice();
     
@@ -30,6 +31,7 @@ private:
     vk::raii::Context mContext;
     vk::raii::Instance mInstance = nullptr;
     vk::raii::DebugUtilsMessengerEXT mDebugMessenger = nullptr;
+    vk::raii::SurfaceKHR mSurface = nullptr;
     vk::raii::PhysicalDevice mPhysicalDevice = nullptr;
     vk::raii::Device mDevice = nullptr;
     vk::raii::Queue mGraphicsQueue = nullptr;

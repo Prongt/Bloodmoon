@@ -38,6 +38,7 @@ void BloodmoonApplication::InitVulkan()
 {
 	CreateInstance();
 	SetupDebugMessenger();
+	CreateSurface();
 	PickPhysicalDevice();
 	CreateLogicalDevice();
 }
@@ -64,6 +65,8 @@ std::vector<const char*> BloodmoonApplication::GetRequiredInstanceExtensions() c
 	{
 		Extensions.push_back(vk::EXTDebugUtilsExtensionName);
 	}
+	
+	Extensions.push_back(VK_KHR_PORTABILITY_ENUMERATION_EXTENSION_NAME);
 
 	return Extensions;
 }
@@ -170,6 +173,14 @@ void BloodmoonApplication::SetupDebugMessenger()
 	
 	mDebugMessenger = mInstance.createDebugUtilsMessengerEXT( DebugUtilsMessengerCreateInfoExt );
 }
+void BloodmoonApplication::CreateSurface()
+{
+	VkSurfaceKHR Surface;
+	if (glfwCreateWindowSurface(*mInstance, mWindow, nullptr, &Surface) != VK_SUCCESS) {
+		throw std::runtime_error("failed to create window surface!");
+	}
+	mSurface = vk::raii::SurfaceKHR(mInstance, Surface);
+}
 
 void BloodmoonApplication::PickPhysicalDevice()
 {
@@ -260,9 +271,23 @@ void BloodmoonApplication::PickPhysicalDevice()
 void BloodmoonApplication::CreateLogicalDevice()
 {
 	const std::vector<vk::QueueFamilyProperties> QueueFamilyProperties = mPhysicalDevice.getQueueFamilyProperties();
-	const auto GraphicsQueueFamilyProperty = std::ranges::find_if(QueueFamilyProperties, [](auto const &Qfp) { return (Qfp.queueFlags & vk::QueueFlagBits::eGraphics) != static_cast<vk::QueueFlags>(0); });
-	const auto GraphicsIndex = static_cast<uint32_t>(std::distance(QueueFamilyProperties.begin(), GraphicsQueueFamilyProperty));
-
+	uint32_t GraphicsQueueIndex = UINT32_MAX;
+	for (uint32_t QfpIndex = 0; QfpIndex < QueueFamilyProperties.size(); QfpIndex++)
+	{
+		if (QueueFamilyProperties[QfpIndex].queueFlags & vk::QueueFlagBits::eGraphics &&
+			mPhysicalDevice.getSurfaceSupportKHR(QfpIndex, *mSurface))
+		{
+			// Found a queue family that supports both graphics and present
+			GraphicsQueueIndex = QfpIndex;
+			break;
+		}
+	}
+	
+	if (GraphicsQueueIndex == UINT32_MAX)
+	{
+		throw std::runtime_error("Could not find a queue for graphics and present -> terminating");
+	}
+	
 	// Create a chain of feature structures
 	vk::StructureChain<vk::PhysicalDeviceFeatures2,
 					   vk::PhysicalDeviceVulkan11Features,
@@ -282,7 +307,7 @@ void BloodmoonApplication::CreateLogicalDevice()
 	
 	constexpr float QueuePriority = 0.5f;
 	vk::DeviceQueueCreateInfo DeviceQueueCreateInfo {
-		.queueFamilyIndex = GraphicsIndex,
+		.queueFamilyIndex = GraphicsQueueIndex,
 		.queueCount = 1,
 		.pQueuePriorities = &QueuePriority
 	};
@@ -297,7 +322,7 @@ void BloodmoonApplication::CreateLogicalDevice()
 	
 	mDevice = vk::raii::Device(mPhysicalDevice, DeviceCreateInfo);
 	
-	mGraphicsQueue = vk::raii::Queue(mDevice, GraphicsIndex, 0);
+	mGraphicsQueue = vk::raii::Queue(mDevice, GraphicsQueueIndex, 0);
 }
 
 void BloodmoonApplication::MainLoop()
