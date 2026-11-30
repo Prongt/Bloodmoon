@@ -8,12 +8,12 @@
 
 constexpr uint32_t WINDOW_WIDTH = 1280;
 constexpr uint32_t WINDOW_HEIGHT = 720;
-constexpr std::string APPNAME = "Bloodmoon Engine";
+constexpr std::string ENGINE_NAME = "Bloodmoon Engine";
 
 #ifdef NDEBUG
-constexpr bool ENABLEVALIDATIONLAYERS = false;
+constexpr bool ENABLE_VALIDATION_LAYERS = false;
 #else
-constexpr bool ENABLEVALIDATIONLAYERS = true;
+constexpr bool ENABLE_VALIDATION_LAYERS = true;
 #endif
 
 
@@ -25,13 +25,27 @@ void BloodmoonApplication::Run()
 	Cleanup();
 }
 
+void BloodmoonApplication::MainLoop()
+{
+	while (!glfwWindowShouldClose(mWindow))
+	{
+		glfwPollEvents();
+	}
+}
+
+void BloodmoonApplication::Cleanup() const
+{
+	glfwDestroyWindow(mWindow);
+	glfwTerminate();
+}
+
 void BloodmoonApplication::InitWindow()
 {
 	glfwInit();
 	glfwWindowHint(GLFW_CLIENT_API, GLFW_NO_API);
 	glfwWindowHint(GLFW_RESIZABLE, GLFW_FALSE);
 	
-	mWindow = glfwCreateWindow(WINDOW_WIDTH, WINDOW_HEIGHT, APPNAME.c_str(), nullptr, nullptr);
+	mWindow = glfwCreateWindow(WINDOW_WIDTH, WINDOW_HEIGHT, ENGINE_NAME.c_str(), nullptr, nullptr);
 }
 
 void BloodmoonApplication::InitVulkan()
@@ -41,6 +55,7 @@ void BloodmoonApplication::InitVulkan()
 	CreateSurface();
 	PickPhysicalDevice();
 	CreateLogicalDevice();
+	CreateSwapChain();
 }
 
 std::vector<const char*> BloodmoonApplication::GetRequiredInstanceExtensions() const
@@ -61,12 +76,12 @@ std::vector<const char*> BloodmoonApplication::GetRequiredInstanceExtensions() c
 	}
 
 	std::vector Extensions(GlfwExtensions, GlfwExtensions + GlfwExtensionCount);
-	if (ENABLEVALIDATIONLAYERS)
+	if (ENABLE_VALIDATION_LAYERS)
 	{
 		Extensions.push_back(vk::EXTDebugUtilsExtensionName);
 	}
 	
-	Extensions.push_back(VK_KHR_PORTABILITY_ENUMERATION_EXTENSION_NAME);
+	Extensions.push_back(vk::KHRPortabilityEnumerationExtensionName);
 
 	return Extensions;
 }
@@ -78,7 +93,7 @@ std::vector<const char*> BloodmoonApplication::GetRequiredInstanceLayers() const
 	};
 	
 	std::vector<char const*> RequiredLayers;
-	if (ENABLEVALIDATIONLAYERS)
+	if (ENABLE_VALIDATION_LAYERS)
 	{
 		RequiredLayers.assign(ValidationLayers.begin(), ValidationLayers.end());
 	}
@@ -100,12 +115,12 @@ std::vector<const char*> BloodmoonApplication::GetRequiredInstanceLayers() const
 
 static VKAPI_ATTR vk::Bool32 VKAPI_CALL DebugCallback(const vk::DebugUtilsMessageSeverityFlagBitsEXT Severity,
 													  const vk::DebugUtilsMessageTypeFlagsEXT Type,
-													  const vk::DebugUtilsMessengerCallbackDataEXT* pCallbackData,
-													  [[maybe_unused]] void* pUserData)
+													  const vk::DebugUtilsMessengerCallbackDataEXT* CallbackData,
+													  [[maybe_unused]] void* UserData)
 {
 	if (Severity == vk::DebugUtilsMessageSeverityFlagBitsEXT::eWarning ||
 	  Severity == vk::DebugUtilsMessageSeverityFlagBitsEXT::eError) {
-		std::cerr << "validation layer: type " << to_string(Type) << " msg: " << pCallbackData->pMessage << std::endl;
+		std::cerr << "validation layer: type " << to_string(Type) << " msg: " << CallbackData->pMessage << std::endl;
 	  }
 
 	return vk::False;
@@ -114,9 +129,9 @@ static VKAPI_ATTR vk::Bool32 VKAPI_CALL DebugCallback(const vk::DebugUtilsMessag
 void BloodmoonApplication::CreateInstance() 
 {
 	constexpr vk::ApplicationInfo AppInfo{
-		.pApplicationName = APPNAME.c_str(),
+		.pApplicationName = ENGINE_NAME.c_str(),
 		.applicationVersion = VK_MAKE_VERSION(1, 0, 0),
-		.pEngineName = APPNAME.c_str(),
+		.pEngineName = ENGINE_NAME.c_str(),
 		.engineVersion = VK_MAKE_VERSION(1, 0, 0),
 		.apiVersion = vk::ApiVersion14
 	};
@@ -151,7 +166,7 @@ void BloodmoonApplication::CreateInstance()
 }
 void BloodmoonApplication::SetupDebugMessenger()
 {
-	if constexpr (!ENABLEVALIDATIONLAYERS)
+	if constexpr (!ENABLE_VALIDATION_LAYERS)
 	{
 		return;
 	}
@@ -325,16 +340,80 @@ void BloodmoonApplication::CreateLogicalDevice()
 	mGraphicsQueue = vk::raii::Queue(mDevice, GraphicsQueueIndex, 0);
 }
 
-void BloodmoonApplication::MainLoop()
+void BloodmoonApplication::CreateSwapChain()
 {
-	while (!glfwWindowShouldClose(mWindow))
-	{
-		glfwPollEvents();
-	}
+	const vk::SurfaceCapabilitiesKHR SurfaceCapabilities = mPhysicalDevice.getSurfaceCapabilitiesKHR(mSurface);
+	mSwapChainExtent = ChooseSwapExtent(SurfaceCapabilities);
+	const uint32_t MinImageCount = ChooseSwapMinImageCount(SurfaceCapabilities);
+
+	const std::vector<vk::SurfaceFormatKHR> AvailableFormats = mPhysicalDevice.getSurfaceFormatsKHR(mSurface);
+	mSwapChainSurfaceFormat = ChooseSwapSurfaceFormat(AvailableFormats);
+
+	const std::vector<vk::PresentModeKHR> AvailablePresentModes = mPhysicalDevice.getSurfacePresentModesKHR(mSurface);
+	
+	vk::SwapchainCreateInfoKHR SwapChainCreateInfo{
+		.surface          = mSurface,
+        .minImageCount    = MinImageCount,
+        .imageFormat      = mSwapChainSurfaceFormat.format,
+        .imageColorSpace  = mSwapChainSurfaceFormat.colorSpace,
+        .imageExtent      = mSwapChainExtent,
+        .imageArrayLayers = 1,
+        .imageUsage       = vk::ImageUsageFlagBits::eColorAttachment,
+        .imageSharingMode = vk::SharingMode::eExclusive,
+        .preTransform     = SurfaceCapabilities.currentTransform,
+        .compositeAlpha   = vk::CompositeAlphaFlagBitsKHR::eOpaque,
+        .presentMode      = ChooseSwapPresentMode(AvailablePresentModes),
+        .clipped          = true
+	};
+	
+	SwapChainCreateInfo.oldSwapchain = nullptr;
+	
+	mSwapChain = vk::raii::SwapchainKHR(mDevice, SwapChainCreateInfo);
+	mSwapChainImages = mSwapChain.getImages();
 }
 
-void BloodmoonApplication::Cleanup() const
+vk::SurfaceFormatKHR BloodmoonApplication::ChooseSwapSurfaceFormat(const std::vector<vk::SurfaceFormatKHR>& AvailableFormats)
 {
-	glfwDestroyWindow(mWindow);
-	glfwTerminate();
+	const auto FormatIt = std::ranges::find_if(
+		AvailableFormats,
+		[](const auto &Format) { return Format.format == vk::Format::eB8G8R8A8Srgb && Format.colorSpace == vk::ColorSpaceKHR::eSrgbNonlinear; });
+	return FormatIt != AvailableFormats.end() ? *FormatIt : AvailableFormats[0];
+}
+
+vk::PresentModeKHR BloodmoonApplication::ChooseSwapPresentMode(std::vector<vk::PresentModeKHR> const &AvailablePresentModes)
+{
+	assert(std::ranges::any_of(AvailablePresentModes, [](auto presentMode) { return presentMode == vk::PresentModeKHR::eFifo; }));
+	return std::ranges::any_of(AvailablePresentModes,
+							   [](const vk::PresentModeKHR Value) { return vk::PresentModeKHR::eMailbox == Value; }) ?
+			   vk::PresentModeKHR::eMailbox :
+			   vk::PresentModeKHR::eFifo;
+}
+
+vk::Extent2D BloodmoonApplication::ChooseSwapExtent(const vk::SurfaceCapabilitiesKHR& Capabilities)
+{
+	// currentExtent is only set to the special "undefined" value described above
+	// when the window manager lets us choose the extent ourselves; any other value
+	// means the surface already dictates a fixed extent that we must use as-is.
+	if (Capabilities.currentExtent.width != std::numeric_limits<uint32_t>::max())
+	{
+		return Capabilities.currentExtent;
+	}
+	
+	int PixelWidth, PixelHeight;
+	glfwGetFramebufferSize(mWindow, &PixelWidth, &PixelHeight);
+
+	return {
+		.width = std::clamp<uint32_t>((uint32_t)PixelWidth, Capabilities.minImageExtent.width, Capabilities.maxImageExtent.width),
+		.height = std::clamp<uint32_t>((uint32_t)PixelHeight, Capabilities.minImageExtent.height, Capabilities.maxImageExtent.height)
+	};
+}
+
+uint32_t BloodmoonApplication::ChooseSwapMinImageCount(const vk::SurfaceCapabilitiesKHR& SurfaceCapabilities)
+{
+	uint32_t MinImageCount = std::max(3u, SurfaceCapabilities.minImageCount);
+	if (0 < SurfaceCapabilities.maxImageCount && SurfaceCapabilities.maxImageCount < MinImageCount)
+	{
+		MinImageCount = SurfaceCapabilities.maxImageCount;
+	}
+	return MinImageCount;
 }

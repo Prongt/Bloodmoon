@@ -11,6 +11,9 @@ class BloodmoonApplication
     void Run();
     
 private:
+    void MainLoop();
+    void Cleanup() const;
+    
     // GLFW
     void InitWindow();
     
@@ -22,9 +25,12 @@ private:
     void CreateSurface();
     void PickPhysicalDevice();
     void CreateLogicalDevice();
+    void CreateSwapChain();
     
-    void MainLoop();
-    void Cleanup() const;
+    vk::SurfaceFormatKHR ChooseSwapSurfaceFormat(const std::vector<vk::SurfaceFormatKHR>& AvailableFormats);
+    vk::PresentModeKHR ChooseSwapPresentMode(std::vector<vk::PresentModeKHR> const& AvailablePresentModes);
+    vk::Extent2D ChooseSwapExtent(const vk::SurfaceCapabilitiesKHR& Capabilities);
+    uint32_t ChooseSwapMinImageCount(const vk::SurfaceCapabilitiesKHR& SurfaceCapabilities);
 
     GLFWwindow* mWindow = nullptr;
     
@@ -35,7 +41,10 @@ private:
     vk::raii::PhysicalDevice mPhysicalDevice = nullptr;
     vk::raii::Device mDevice = nullptr;
     vk::raii::Queue mGraphicsQueue = nullptr;
-    
+    vk::Extent2D mSwapChainExtent;
+    vk::SurfaceFormatKHR mSwapChainSurfaceFormat;
+    vk::raii::SwapchainKHR mSwapChain = nullptr;
+    std::vector<vk::Image> mSwapChainImages;
 };
 
 // ReSharper disable once CppNonInlineFunctionDefinitionInHeaderFile
