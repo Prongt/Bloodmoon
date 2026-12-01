@@ -26,6 +26,7 @@ private:
     void PickPhysicalDevice();
     void CreateLogicalDevice();
     void CreateSwapChain();
+    void CreateSwapChainImageViews();
     
     vk::SurfaceFormatKHR ChooseSwapSurfaceFormat(const std::vector<vk::SurfaceFormatKHR>& AvailableFormats);
     vk::PresentModeKHR ChooseSwapPresentMode(std::vector<vk::PresentModeKHR> const& AvailablePresentModes);
@@ -45,6 +46,7 @@ private:
     vk::SurfaceFormatKHR mSwapChainSurfaceFormat;
     vk::raii::SwapchainKHR mSwapChain = nullptr;
     std::vector<vk::Image> mSwapChainImages;
+    std::vector<vk::raii::ImageView> mSwapChainImageViews;
 };
 
 // ReSharper disable once CppNonInlineFunctionDefinitionInHeaderFile

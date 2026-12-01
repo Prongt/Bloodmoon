@@ -56,6 +56,7 @@ void BloodmoonApplication::InitVulkan()
 	PickPhysicalDevice();
 	CreateLogicalDevice();
 	CreateSwapChain();
+	CreateSwapChainImageViews();
 }
 
 std::vector<const char*> BloodmoonApplication::GetRequiredInstanceExtensions() const
@@ -370,6 +371,24 @@ void BloodmoonApplication::CreateSwapChain()
 	
 	mSwapChain = vk::raii::SwapchainKHR(mDevice, SwapChainCreateInfo);
 	mSwapChainImages = mSwapChain.getImages();
+}
+void BloodmoonApplication::CreateSwapChainImageViews()
+{
+	vk::ImageViewCreateInfo ImageViewCreateInfo{
+		.viewType = vk::ImageViewType::e2D,
+		.format = mSwapChainSurfaceFormat.format,
+		.subresourceRange = {
+			.aspectMask = vk::ImageAspectFlagBits::eColor,
+			.levelCount = 1, 
+			.layerCount = 1
+		}
+	}; 
+	
+	for (const vk::Image& Image : mSwapChainImages)
+	{
+		ImageViewCreateInfo.image = Image;
+		mSwapChainImageViews.emplace_back(mDevice, ImageViewCreateInfo);
+	}
 }
 
 vk::SurfaceFormatKHR BloodmoonApplication::ChooseSwapSurfaceFormat(const std::vector<vk::SurfaceFormatKHR>& AvailableFormats)
